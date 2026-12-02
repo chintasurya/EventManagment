@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<LightningComponentBundle xmlns="http://soap.sforce.com/2006/04/metadata">
+    <apiVersion>66.0</apiVersion>
+    <isExposed>true</isExposed>
+    <masterLabel>Assemvo Site</masterLabel>
+    <description>Public event catalog, booking, payment and manage-booking experience.</description>
+    <targets>
+        <target>lightningCommunity__Page</target>
+        <target>lightningCommunity__Default</target>
+    </targets>
+    <targetConfigs>
+        <targetConfig targets="lightningCommunity__Default">
+            <property name="siteTitle" type="String" default="Classes, events and conferences" label="Page title"/>
+            <property name="brandName" type="String" default="Assemvo Events" label="Brand name"/>
+        </targetConfig>
+    </targetConfigs>
+</LightningComponentBundle>

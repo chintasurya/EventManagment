@@ -1,9 +1,0 @@
-<?xml version="1.0" encoding="UTF-8"?>
-<CustomMetadata xmlns="http://soap.sforce.com/2006/04/metadata" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xmlns:xsd="http://www.w3.org/2001/XMLSchema">
-    <label>Test Gateway</label>
-    <protected>true</protected>
-    <values><field>Adapter_Class__c</field><value xsi:type="xsd:string">ConveneTestGateway</value></values>
-    <values><field>Is_Default__c</field><value xsi:type="xsd:boolean">true</value></values>
-    <values><field>Named_Credential__c</field><value xsi:nil="true"/></values>
-    <values><field>Signing_Secret__c</field><value xsi:type="xsd:string">4d72cb04fda04492ef965873d00443da0a61c26db7370845</value></values>
-</CustomMetadata>

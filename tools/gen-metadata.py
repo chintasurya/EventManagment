@@ -1,4 +1,4 @@
-"""Generates Convene custom objects, fields, tabs, the Lightning app and permission sets
+"""Generates Assemvo custom objects, fields, tabs, the Lightning app and permission sets
 as Salesforce DX source under force-app/main/default. Re-run after changing SPEC."""
 import os
 from xml.sax.saxutils import escape
@@ -11,7 +11,7 @@ def pick(*vals):
 
 # object api name -> (label, plural, name field (label, type), fields, tab icon)
 SPEC = {
-    'Convene_Event__c': ('Event Program', 'Event Programs', ('Event Name', 'Text'), [
+    'Assemvo_Event__c': ('Event Program', 'Event Programs', ('Event Name', 'Text'), [
         ('Type__c', 'Type', pick('Conference', 'Class', 'Event')),
         ('Format__c', 'Format', pick('In Person', 'Online', 'Hybrid')),
         ('Status__c', 'Status', pick('Draft', 'Published', 'Closed', 'Cancelled')),
@@ -30,21 +30,21 @@ SPEC = {
         ('Online_Join_Link__c', 'Online Join Link', {'type': 'Url'}),
         ('Waitlist_Enabled__c', 'Waitlist Enabled', {'type': 'Checkbox', 'default': 'true'}),
         ('Business_Unit__c', 'Business Unit', {'type': 'Text', 'length': 80}),
-        ('Payment_Gateway__c', 'Payment Gateway', {'type': 'Text', 'length': 80, 'help': 'Developer name of a Convene Payment Gateway setting. Blank uses the default gateway.'}),
+        ('Payment_Gateway__c', 'Payment Gateway', {'type': 'Text', 'length': 80, 'help': 'Developer name of a Assemvo Payment Gateway setting. Blank uses the default gateway.'}),
     ], 'Custom20: Calendar'),
-    'Convene_Track__c': ('Track', 'Tracks', ('Track Name', 'Text'), [
-        ('Event__c', 'Event Program', {'type': 'MasterDetail', 'ref': 'Convene_Event__c', 'rel': 'Tracks'}),
+    'Assemvo_Track__c': ('Track', 'Tracks', ('Track Name', 'Text'), [
+        ('Event__c', 'Event Program', {'type': 'MasterDetail', 'ref': 'Assemvo_Event__c', 'rel': 'Tracks'}),
         ('Color__c', 'Color', {'type': 'Text', 'length': 7}),
     ], None),
-    'Convene_Speaker__c': ('Speaker', 'Speakers', ('Speaker Name', 'Text'), [
+    'Assemvo_Speaker__c': ('Speaker', 'Speakers', ('Speaker Name', 'Text'), [
         ('Title__c', 'Title', {'type': 'Text', 'length': 120}),
         ('Organization__c', 'Organization', {'type': 'Text', 'length': 120}),
         ('Bio__c', 'Bio', {'type': 'LongTextArea', 'length': 5000, 'lines': 4}),
         ('Photo_URL__c', 'Photo URL', {'type': 'Url'}),
     ], 'Custom15: People'),
-    'Convene_Session__c': ('Session', 'Sessions', ('Session Title', 'Text'), [
-        ('Event__c', 'Event Program', {'type': 'MasterDetail', 'ref': 'Convene_Event__c', 'rel': 'Sessions'}),
-        ('Track__c', 'Track', {'type': 'Lookup', 'ref': 'Convene_Track__c', 'rel': 'Sessions'}),
+    'Assemvo_Session__c': ('Session', 'Sessions', ('Session Title', 'Text'), [
+        ('Event__c', 'Event Program', {'type': 'MasterDetail', 'ref': 'Assemvo_Event__c', 'rel': 'Sessions'}),
+        ('Track__c', 'Track', {'type': 'Lookup', 'ref': 'Assemvo_Track__c', 'rel': 'Sessions'}),
         ('Room__c', 'Room', {'type': 'Text', 'length': 80}),
         ('Start__c', 'Start', {'type': 'DateTime'}),
         ('End__c', 'End', {'type': 'DateTime'}),
@@ -56,22 +56,22 @@ SPEC = {
         ('CME_Credits__c', 'CME Credits', {'type': 'Number', 'precision': 4, 'scale': 2}),
         ('Online_Join_Link__c', 'Online Join Link', {'type': 'Url'}),
     ], 'Custom33: Microphone'),
-    'Convene_Session_Speaker__c': ('Session Speaker', 'Session Speakers', ('Session Speaker Number', 'AutoNumber'), [
-        ('Session__c', 'Session', {'type': 'MasterDetail', 'ref': 'Convene_Session__c', 'rel': 'Session_Speakers'}),
-        ('Speaker__c', 'Speaker', {'type': 'Lookup', 'ref': 'Convene_Speaker__c', 'rel': 'Session_Speakers'}),
+    'Assemvo_Session_Speaker__c': ('Session Speaker', 'Session Speakers', ('Session Speaker Number', 'AutoNumber'), [
+        ('Session__c', 'Session', {'type': 'MasterDetail', 'ref': 'Assemvo_Session__c', 'rel': 'Session_Speakers'}),
+        ('Speaker__c', 'Speaker', {'type': 'Lookup', 'ref': 'Assemvo_Speaker__c', 'rel': 'Session_Speakers'}),
         ('Role__c', 'Role', pick('Speaker', 'Moderator', 'Panelist')),
     ], None),
-    'Convene_Ticket_Type__c': ('Ticket Type', 'Ticket Types', ('Ticket Name', 'Text'), [
-        ('Event__c', 'Event Program', {'type': 'MasterDetail', 'ref': 'Convene_Event__c', 'rel': 'Ticket_Types'}),
+    'Assemvo_Ticket_Type__c': ('Ticket Type', 'Ticket Types', ('Ticket Name', 'Text'), [
+        ('Event__c', 'Event Program', {'type': 'MasterDetail', 'ref': 'Assemvo_Event__c', 'rel': 'Ticket_Types'}),
         ('Price__c', 'Price', {'type': 'Currency', 'precision': 10, 'scale': 2}),
         ('Audience__c', 'Audience', pick('Provider', 'Nurse and Allied Health', 'Caregiver', 'Patient', 'Community', 'Everyone')),
         ('Active__c', 'Active', {'type': 'Checkbox', 'default': 'true'}),
         ('Sort_Order__c', 'Sort Order', {'type': 'Number', 'precision': 4, 'scale': 0}),
     ], None),
-    'Convene_Registration__c': ('Registration', 'Registrations', ('Registration Number', 'AutoNumber'), [
-        ('Event__c', 'Event Program', {'type': 'Lookup', 'ref': 'Convene_Event__c', 'rel': 'Registrations'}),
-        ('Ticket_Type__c', 'Ticket Type', {'type': 'Lookup', 'ref': 'Convene_Ticket_Type__c', 'rel': 'Registrations'}),
-        ('Contact__c', 'Contact', {'type': 'Lookup', 'ref': 'Contact', 'rel': 'Convene_Registrations'}),
+    'Assemvo_Registration__c': ('Registration', 'Registrations', ('Registration Number', 'AutoNumber'), [
+        ('Event__c', 'Event Program', {'type': 'Lookup', 'ref': 'Assemvo_Event__c', 'rel': 'Registrations'}),
+        ('Ticket_Type__c', 'Ticket Type', {'type': 'Lookup', 'ref': 'Assemvo_Ticket_Type__c', 'rel': 'Registrations'}),
+        ('Contact__c', 'Contact', {'type': 'Lookup', 'ref': 'Contact', 'rel': 'Assemvo_Registrations'}),
         ('First_Name__c', 'First Name', {'type': 'Text', 'length': 80}),
         ('Last_Name__c', 'Last Name', {'type': 'Text', 'length': 80}),
         ('Email__c', 'Email', {'type': 'Email'}),
@@ -84,17 +84,17 @@ SPEC = {
         ('Hold_Expires__c', 'Hold Expires', {'type': 'DateTime'}),
         ('Confirmed_At__c', 'Confirmed At', {'type': 'DateTime'}),
         ('Cancelled_At__c', 'Cancelled At', {'type': 'DateTime'}),
-        ('Session_Count__c', 'Sessions', {'type': 'Summary', 'op': 'count', 'child': 'Convene_Session_Registration__c.Registration__c'}),
+        ('Session_Count__c', 'Sessions', {'type': 'Summary', 'op': 'count', 'child': 'Assemvo_Session_Registration__c.Registration__c'}),
     ], 'Custom18: Form'),
-    'Convene_Session_Registration__c': ('Session Registration', 'Session Registrations', ('Session Registration Number', 'AutoNumber'), [
-        ('Registration__c', 'Registration', {'type': 'MasterDetail', 'ref': 'Convene_Registration__c', 'rel': 'Session_Registrations'}),
-        ('Session__c', 'Session', {'type': 'Lookup', 'ref': 'Convene_Session__c', 'rel': 'Session_Registrations'}),
+    'Assemvo_Session_Registration__c': ('Session Registration', 'Session Registrations', ('Session Registration Number', 'AutoNumber'), [
+        ('Registration__c', 'Registration', {'type': 'MasterDetail', 'ref': 'Assemvo_Registration__c', 'rel': 'Session_Registrations'}),
+        ('Session__c', 'Session', {'type': 'Lookup', 'ref': 'Assemvo_Session__c', 'rel': 'Session_Registrations'}),
         ('Status__c', 'Status', pick('Held', 'Confirmed', 'Cancelled')),
         ('Unique_Key__c', 'Unique Key', {'type': 'Text', 'length': 255, 'unique': True, 'external': True}),
     ], None),
-    'Convene_Waitlist_Entry__c': ('Waitlist Entry', 'Waitlist Entries', ('Waitlist Number', 'AutoNumber'), [
-        ('Event__c', 'Event Program', {'type': 'Lookup', 'ref': 'Convene_Event__c', 'rel': 'Waitlist_Entries'}),
-        ('Session__c', 'Session', {'type': 'Lookup', 'ref': 'Convene_Session__c', 'rel': 'Waitlist_Entries'}),
+    'Assemvo_Waitlist_Entry__c': ('Waitlist Entry', 'Waitlist Entries', ('Waitlist Number', 'AutoNumber'), [
+        ('Event__c', 'Event Program', {'type': 'Lookup', 'ref': 'Assemvo_Event__c', 'rel': 'Waitlist_Entries'}),
+        ('Session__c', 'Session', {'type': 'Lookup', 'ref': 'Assemvo_Session__c', 'rel': 'Waitlist_Entries'}),
         ('First_Name__c', 'First Name', {'type': 'Text', 'length': 80}),
         ('Last_Name__c', 'Last Name', {'type': 'Text', 'length': 80}),
         ('Email__c', 'Email', {'type': 'Email'}),
@@ -103,8 +103,8 @@ SPEC = {
         ('Invited_At__c', 'Invited At', {'type': 'DateTime'}),
         ('Unique_Key__c', 'Unique Key', {'type': 'Text', 'length': 255, 'unique': True, 'external': True}),
     ], 'Custom62: Hourglass'),
-    'Convene_Payment__c': ('Payment', 'Payments', ('Payment Number', 'AutoNumber'), [
-        ('Registration__c', 'Registration', {'type': 'MasterDetail', 'ref': 'Convene_Registration__c', 'rel': 'Payments'}),
+    'Assemvo_Payment__c': ('Payment', 'Payments', ('Payment Number', 'AutoNumber'), [
+        ('Registration__c', 'Registration', {'type': 'MasterDetail', 'ref': 'Assemvo_Registration__c', 'rel': 'Payments'}),
         ('Gateway__c', 'Gateway', {'type': 'Text', 'length': 80}),
         ('Gateway_Reference__c', 'Gateway Reference', {'type': 'Text', 'length': 120, 'unique': True, 'external': True}),
         ('Idempotency_Key__c', 'Idempotency Key', {'type': 'Text', 'length': 120, 'unique': True, 'external': True}),
@@ -114,8 +114,8 @@ SPEC = {
         ('Last4__c', 'Card Last 4', {'type': 'Text', 'length': 4}),
         ('Token__c', 'Gateway Token', {'type': 'Text', 'length': 120}),
     ], 'Custom41: Building'),
-    'Convene_Refund__c': ('Refund', 'Refunds', ('Refund Number', 'AutoNumber'), [
-        ('Payment__c', 'Payment', {'type': 'MasterDetail', 'ref': 'Convene_Payment__c', 'rel': 'Refunds'}),
+    'Assemvo_Refund__c': ('Refund', 'Refunds', ('Refund Number', 'AutoNumber'), [
+        ('Payment__c', 'Payment', {'type': 'MasterDetail', 'ref': 'Assemvo_Payment__c', 'rel': 'Refunds'}),
         ('Amount__c', 'Amount', {'type': 'Currency', 'precision': 10, 'scale': 2}),
         ('Reason__c', 'Reason', {'type': 'Text', 'length': 255}),
         ('Status__c', 'Status', pick('Succeeded', 'Failed')),
@@ -123,7 +123,20 @@ SPEC = {
     ], None),
 }
 
-TAB_OBJECTS = ['Convene_Event__c', 'Convene_Session__c', 'Convene_Speaker__c', 'Convene_Registration__c', 'Convene_Waitlist_Entry__c', 'Convene_Payment__c']
+# "All" list view columns per object (objects deployed from source get no list views otherwise)
+LIST_VIEWS = {
+    'Assemvo_Event__c': ['NAME', 'Type__c', 'Format__c', 'Status__c', 'Start__c', 'Venue__c', 'Capacity__c', 'Seats_Taken__c', 'Seats_Available__c'],
+    'Assemvo_Session__c': ['NAME', 'Event__c', 'Track__c', 'Start__c', 'Room__c', 'Capacity__c', 'Seats_Taken__c', 'Seats_Available__c'],
+    'Assemvo_Speaker__c': ['NAME', 'Title__c', 'Organization__c'],
+    'Assemvo_Registration__c': ['NAME', 'Event__c', 'First_Name__c', 'Last_Name__c', 'Email__c', 'Ticket_Type__c', 'Status__c', 'Amount__c', 'CREATED_DATE'],
+    'Assemvo_Waitlist_Entry__c': ['NAME', 'Event__c', 'Session__c', 'First_Name__c', 'Last_Name__c', 'Email__c', 'Status__c', 'Invited_At__c', 'CREATED_DATE'],
+    'Assemvo_Payment__c': ['NAME', 'Registration__c', 'Gateway__c', 'Amount__c', 'Status__c', 'Last4__c', 'Refunded_Amount__c', 'CREATED_DATE'],
+    'Assemvo_Ticket_Type__c': ['NAME', 'Event__c', 'Price__c', 'Audience__c', 'Active__c'],
+    'Assemvo_Track__c': ['NAME', 'Event__c', 'Color__c'],
+    'Assemvo_Refund__c': ['NAME', 'Payment__c', 'Amount__c', 'Status__c', 'Reason__c'],
+}
+
+TAB_OBJECTS = ['Assemvo_Event__c', 'Assemvo_Session__c', 'Assemvo_Speaker__c', 'Assemvo_Registration__c', 'Assemvo_Waitlist_Entry__c', 'Assemvo_Payment__c']
 
 def w(path, text):
     os.makedirs(os.path.dirname(path), exist_ok=True)
@@ -178,7 +191,7 @@ def main():
     fields_for_perms = []
     for obj, (label, plural, (nlabel, ntype), fields, icon) in SPEC.items():
         base = os.path.join(ROOT, 'objects', obj)
-        name_field = f'<nameField><label>{nlabel}</label><type>{ntype}</type>' + ('<displayFormat>{0}</displayFormat>'.replace('{0}', {'Convene_Session_Speaker__c': 'SS-{0000}', 'Convene_Registration__c': 'REG-{00000}', 'Convene_Session_Registration__c': 'SR-{000000}', 'Convene_Waitlist_Entry__c': 'WL-{00000}', 'Convene_Payment__c': 'PAY-{00000}', 'Convene_Refund__c': 'RF-{00000}'}.get(obj, '{0}')) if ntype == 'AutoNumber' else '') + '</nameField>'
+        name_field = f'<nameField><label>{nlabel}</label><type>{ntype}</type>' + ('<displayFormat>{0}</displayFormat>'.replace('{0}', {'Assemvo_Session_Speaker__c': 'SS-{0000}', 'Assemvo_Registration__c': 'REG-{00000}', 'Assemvo_Session_Registration__c': 'SR-{000000}', 'Assemvo_Waitlist_Entry__c': 'WL-{00000}', 'Assemvo_Payment__c': 'PAY-{00000}', 'Assemvo_Refund__c': 'RF-{00000}'}.get(obj, '{0}')) if ntype == 'AutoNumber' else '') + '</nameField>'
         if ntype == 'AutoNumber':
             name_field = name_field.replace('</displayFormat>', '</displayFormat><startingNumber>1</startingNumber>')
         has_md = any(f['type'] == 'MasterDetail' for _, _, f in fields)
@@ -206,18 +219,27 @@ def main():
 </CustomTab>
 ''')
 
+    for obj, cols in LIST_VIEWS.items():
+        colxml = ''.join(f'\n    <columns>{c}</columns>' for c in cols)
+        w(os.path.join(ROOT, 'objects', obj, 'listViews', 'All.listView-meta.xml'), f'''<ListView xmlns="{NS}">
+    <fullName>All</fullName>{colxml}
+    <filterScope>Everything</filterScope>
+    <label>All</label>
+</ListView>
+''')
+
     # Lightning app
     tabs = ''.join(f'\n    <tabs>{t}</tabs>' for t in ['standard-home'] + TAB_OBJECTS + ['standard-report', 'standard-Dashboard'])
-    w(os.path.join(ROOT, 'applications', 'Convene.app-meta.xml'), f'''<CustomApplication xmlns="{NS}">
+    w(os.path.join(ROOT, 'applications', 'Assemvo.app-meta.xml'), f'''<CustomApplication xmlns="{NS}">
     <brand>
         <headerColor>#3B2A6B</headerColor>
         <shouldOverrideOrgTheme>false</shouldOverrideOrgTheme>
     </brand>
-    <description>Convene: event, class and conference management.</description>
+    <description>Assemvo: event, class and conference management.</description>
     <formFactors>Large</formFactors>
     <isNavAutoTempTabsDisabled>false</isNavAutoTempTabsDisabled>
     <isNavPersonalizationDisabled>false</isNavPersonalizationDisabled>
-    <label>Convene</label>
+    <label>Assemvo</label>
     <navType>Standard</navType>{tabs}
     <uiType>Lightning</uiType>
 </CustomApplication>
@@ -232,11 +254,11 @@ def main():
     flds = ''.join(f'''
     <fieldPermissions><editable>{'false' if ro else 'true'}</editable><field>{o}.{f}</field><readable>true</readable></fieldPermissions>''' for o, f, ro in fields_for_perms)
     tabset = ''.join(f'\n    <tabSettings><tab>{t}</tab><visibility>Visible</visibility></tabSettings>' for t in TAB_OBJECTS)
-    w(os.path.join(ROOT, 'permissionsets', 'Convene_Admin.permissionset-meta.xml'), f'''<PermissionSet xmlns="{NS}">
-    <applicationVisibilities><application>Convene</application><visible>true</visible></applicationVisibilities>
-    <description>Full access to Convene for organizers and admins.</description>
+    w(os.path.join(ROOT, 'permissionsets', 'Assemvo_Admin.permissionset-meta.xml'), f'''<PermissionSet xmlns="{NS}">
+    <applicationVisibilities><application>Assemvo</application><visible>true</visible></applicationVisibilities>
+    <description>Full access to Assemvo for organizers and admins.</description>
     <hasActivationRequired>false</hasActivationRequired>
-    <label>Convene Admin</label>{objs}{flds}{tabset}
+    <label>Assemvo Admin</label>{objs}{flds}{tabset}
 </PermissionSet>
 ''')
 
