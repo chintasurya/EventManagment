@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<DigitalExperienceConfig xmlns="http://soap.sforce.com/2006/04/metadata">
+    <label>Convene Events</label>
+    <site>
+        <urlPathPrefix>events</urlPathPrefix>
+    </site>
+    <space>site/Convene_Events1</space>
+</DigitalExperienceConfig>

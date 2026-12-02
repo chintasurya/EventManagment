@@ -1,0 +1,81 @@
+{
+  "type": "sfdc_cms__view",
+  "title": "Home",
+  "contentBody": {
+    "component": {
+      "children": [
+        {
+          "children": [
+            {
+              "attributes": {
+                "backgroundImageConfig": "",
+                "backgroundImageOverlay": "rgba(0,0,0,0)",
+                "componentSpacerSize": "",
+                "layoutDirectionDesktop": "row",
+                "layoutDirectionMobile": "column",
+                "layoutDirectionTablet": "column",
+                "maxContentWidth": "",
+                "sectionColumnGutterWidth": "",
+                "sectionConfig": "{\"UUID\":\"5b202f4e-e910-4006-8098-040e5db8b194\",\"columns\":[{\"UUID\":\"f3025a0f-1654-41a5-8ce6-5d8c6859114f\",\"columnName\":\"Column 1\",\"columnKey\":\"col1\",\"columnWidth\":\"12\",\"seedComponents\":null}]}",
+                "sectionMinHeight": "",
+                "sectionVerticalAlign": "flex-start"
+              },
+              "children": [
+                {
+                  "children": [
+                    {
+                      "attributes": {
+                        "siteTitle": "Classes, events and conferences",
+                        "brandName": "Convene Events"
+                      },
+                      "definition": "c:conveneSite",
+                      "id": "7c1f3b2e-4d5a-4c3b-9a8e-2f6d1c0b9a71",
+                      "type": "component"
+                    }
+                  ],
+                  "id": "f3025a0f-1654-41a5-8ce6-5d8c6859114f",
+                  "name": "col1",
+                  "title": "Column 1",
+                  "type": "region"
+                }
+              ],
+              "definition": "community_layout:section",
+              "id": "5b202f4e-e910-4006-8098-040e5db8b194",
+              "type": "component"
+            }
+          ],
+          "id": "446bba98-eeb3-408b-bbd9-7a372f33f590",
+          "name": "content",
+          "title": "Content",
+          "type": "region"
+        },
+        {
+          "children": [
+            {
+              "attributes": {
+                "customHeadTags": "",
+                "description": "",
+                "pageTitle": "Home",
+                "recordId": "{!recordId}"
+              },
+              "definition": "community_builder:seoAssistant",
+              "id": "0ed31593-eeb8-42a6-a098-a970920d7cb6",
+              "type": "component"
+            }
+          ],
+          "id": "f8d32e77-7a31-41eb-a5bc-bf6411133d2d",
+          "name": "sfdcHiddenRegion",
+          "title": "sfdcHiddenRegion",
+          "type": "region"
+        }
+      ],
+      "definition": "community_layout:sldsFlexibleLayout",
+      "id": "76d5407f-a845-4aaf-8d53-8adf657721af",
+      "type": "component"
+    },
+    "dataProviders": [],
+    "themeLayoutType": "Inner",
+    "viewType": "home"
+  },
+  "urlName": "home"
+}

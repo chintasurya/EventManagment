@@ -1,0 +1,25 @@
+<template>
+    <div class="site" onnavigate={handleNavigate}>
+        <header class="top">
+            <a class="brand" onclick={goHome}>{brandName}</a>
+            <nav class="nav">
+                <a onclick={goHome}>Classes &amp; Events</a>
+            </nav>
+        </header>
+        <main class="main">
+            <template lwc:if={isCatalog}>
+                <c-convene-catalog site-title={siteTitle}></c-convene-catalog>
+            </template>
+            <template lwc:if={isEvent}>
+                <c-convene-event-detail event-id={params.id} open-waitlist={params.waitlist}></c-convene-event-detail>
+            </template>
+            <template lwc:if={isPay}>
+                <c-convene-test-pay gateway-ref={params.ref} signature={params.sig}></c-convene-test-pay>
+            </template>
+            <template lwc:if={isManage}>
+                <c-convene-manage-booking token={params.t} just-booked={params.new}></c-convene-manage-booking>
+            </template>
+        </main>
+        <footer class="foot">{brandName} · {year}</footer>
+    </div>
+</template>

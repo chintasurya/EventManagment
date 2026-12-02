@@ -1,0 +1,32 @@
+<template>
+    <div class="wrap">
+        <div class="steps"><span>1 Sessions</span><span>›</span><span class="on">2 Pay</span><span>›</span><span>3 Confirmed</span></div>
+        <template lwc:if={error}><p class="error">{error}</p></template>
+        <template lwc:if={info}>
+            <div class="cols">
+                <div class="box">
+                    <h3>Order summary</h3>
+                    <div class="line"><span>{info.eventName}</span></div>
+                    <div class="line"><span>{info.ticketName}</span><span>{amount}</span></div>
+                    <div class="line"><span>Registration</span><span>{info.registrationNumber}</span></div>
+                    <div class="tot"><span>Total</span><span>{amount}</span></div>
+                    <template lwc:if={remaining}><div class="hold">{remaining}</div></template>
+                    <p class="note">Cancellations and refunds follow the event's refund policy.</p>
+                </div>
+                <div class="gw">
+                    <div class="gh"><span>TEST PAYMENT GATEWAY · HOSTED PAGE</span><span class="lock">Secure</span></div>
+                    <template lwc:if={pending}>
+                        <p class="note">Demo gateway: no real card is charged and nothing typed here is stored. A live site sends you to the real gateway, such as Chase.</p>
+                        <input value="Ana Rivera" aria-label="Name on card"/>
+                        <input value={card} oninput={handleCard} aria-label="Card number"/>
+                        <div class="two"><input value="12 / 29" aria-label="Expiry"/><input value="123" aria-label="CVV"/><input value="77030" aria-label="ZIP"/></div>
+                        <button class="btn" onclick={approve} disabled={busy}>{payLabel}</button>
+                        <button class="link" onclick={decline} disabled={busy}>Simulate a declined card</button>
+                    </template>
+                    <template lwc:if={alreadyPaid}><p>This payment has already been processed ({info.status}).</p></template>
+                    <template lwc:if={result}><p class="notice">{result}</p><button class="btn" onclick={home}>Back to events</button></template>
+                </div>
+            </div>
+        </template>
+    </div>
+</template>

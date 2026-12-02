@@ -1,0 +1,35 @@
+<template>
+    <section class="hero">
+        <h1>{siteTitle}</h1>
+        <p>Find a class, community event or professional conference, and book in a few clicks.</p>
+        <div class="search"><input type="search" placeholder="Search, e.g. CPR, childbirth, cardiology" oninput={handleSearch} aria-label="Search events"/></div>
+    </section>
+    <div class="tabs" role="tablist">
+        <template for:each={tabs} for:item="t">
+            <button key={t.value} class={t.cls} data-value={t.value} onclick={handleTab} role="tab">{t.label} <small>{t.count}</small></button>
+        </template>
+    </div>
+    <template lwc:if={loading}><p class="muted">Loading events…</p></template>
+    <template lwc:if={error}><p class="error">{error}</p></template>
+    <template lwc:if={hasCards}>
+        <div class="list">
+            <template for:each={cards} for:item="e">
+                <article key={e.id} class={e.cardCls}>
+                    <div class="date"><b>{e.day}</b><span>{e.month}</span></div>
+                    <div class="info">
+                        <div class={e.kindCls}>{e.kind}</div>
+                        <h3><a data-id={e.id} data-full={e.fullFlag} onclick={open}>{e.name}</a></h3>
+                        <div class="meta">{e.meta}</div>
+                        <template lwc:if={e.summary}><p class="sum">{e.summary}</p></template>
+                    </div>
+                    <div class="right">
+                        <div class="price">{e.priceLabel}</div>
+                        <div class={e.seatCls}>{e.seats}</div>
+                        <button class={e.ctaCls} data-id={e.id} data-full={e.fullFlag} onclick={open}>{e.cta}</button>
+                    </div>
+                </article>
+            </template>
+        </div>
+    </template>
+    <template lwc:if={showEmpty}><p class="muted">No events match your search.</p></template>
+</template>

@@ -1,0 +1,59 @@
+<template>
+    <a class="back" onclick={home}>‹ All classes and events</a>
+    <template lwc:if={error}><p class="error">{error}</p></template>
+    <template lwc:if={b}>
+        <template lwc:if={isNew}>
+            <div class="success">
+                <div class="tick">✓</div>
+                <div><h1>You're registered</h1><p>We've emailed your confirmation and calendar invite to {b.email}. Keep that email: its link brings you back here.</p></div>
+            </div>
+        </template>
+        <template lwc:if={info}><p class="info">{info}</p></template>
+        <div class="cols">
+            <div class="box main">
+                <div class="row"><h2>{b.eventName}</h2><span class={statusCls}>{b.status}</span></div>
+                <div class="grid">
+                    <div><span>Registration</span>{b.registrationNumber}</div>
+                    <div><span>Attendee</span>{b.name}</div>
+                    <div><span>When</span>{when}</div>
+                    <div><span>Where</span>{b.venue}</div>
+                    <div><span>Ticket</span>{b.ticket}</div>
+                    <div><span>Paid</span>{paid}</div>
+                </div>
+                <template lwc:if={hasMySessions}>
+                    <h3>Your sessions</h3>
+                    <template for:each={mySessions} for:item="s">
+                        <div key={s.id} class="ag"><b>{s.label}</b><span>{s.name}<template lwc:if={s.room}> · {s.room}</template></span></div>
+                    </template>
+                </template>
+                <template lwc:if={editing}>
+                    <h3>Change your sessions</h3>
+                    <template for:each={allSessions} for:item="s">
+                        <div key={s.id} class={s.cls} data-id={s.id} onclick={toggle}><span class="ck"></span><span class="sn"><b>{s.name}</b><small>{s.label}<template lwc:if={s.room}> · {s.room}</template></small></span><span class="full">{s.note}</span></div>
+                    </template>
+                    <div class="actions"><button class="btn" onclick={save} disabled={busy}>Save changes</button><button class="btn ghost" onclick={stopEdit}>Discard</button></div>
+                </template>
+            </div>
+            <aside class="side">
+                <template lwc:if={b.joinLink}>
+                    <div class="box join"><b>Joining online?</b><p>Your link works from anywhere, including outside the US.</p><a class="btn wide" href={b.joinLink} target="_blank">Open join link</a></div>
+                </template>
+                <template lwc:if={calendarLink}>
+                    <div class="box"><b>Add to your calendar</b><p class="muted">The calendar invite is also attached to your email.</p><a class="btn ghost wide" href={calendarLink} target="_blank">Google Calendar</a></div>
+                </template>
+                <template lwc:if={canChange}>
+                    <div class="box">
+                        <b>Need to change plans?</b>
+                        <template lwc:if={showEdit}><button class="btn ghost wide" onclick={startEdit}>Change sessions</button></template>
+                        <template lwc:if={confirmCancel}>
+                            <p class="warn">Cancel this registration? Paid tickets are refunded to your card.</p>
+                            <button class="btn danger wide" onclick={doCancel} disabled={busy}>Yes, cancel registration</button>
+                            <button class="btn ghost wide" onclick={keep}>Keep my registration</button>
+                        </template>
+                        <template lwc:else><button class="btn ghost wide" onclick={askCancel}>Cancel registration</button></template>
+                    </div>
+                </template>
+            </aside>
+        </div>
+    </template>
+</template>
