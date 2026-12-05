@@ -182,7 +182,7 @@ export default class AssemvoEventDetail extends LightningElement {
                 }
             } else {
                 this.notice = res.message;
-                if (res.status === 'FULL' || res.status === 'SESSION_FULL') {
+                if (res.status === 'FULL' || res.status === 'SESSION_FULL' || res.status === 'PAYMENT_PENDING') {
                     this.load();
                 }
             }

@@ -16,6 +16,9 @@
             <template lwc:if={isPay}>
                 <c-assemvo-test-pay gateway-ref={params.ref} signature={params.sig}></c-assemvo-test-pay>
             </template>
+            <template lwc:if={isStripeReturn}>
+                <c-assemvo-stripe-return session-id={params.session_id} cancelled={params.cancelled} payment-key={params.k}></c-assemvo-stripe-return>
+            </template>
             <template lwc:if={isManage}>
                 <c-assemvo-manage-booking token={params.t} just-booked={params.new}></c-assemvo-manage-booking>
             </template>

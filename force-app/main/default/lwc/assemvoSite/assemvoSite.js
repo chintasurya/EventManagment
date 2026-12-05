@@ -1,6 +1,6 @@
 import { LightningElement, api, track } from 'lwc';
 
-const VIEWS = ['catalog', 'event', 'pay', 'manage'];
+const VIEWS = ['catalog', 'event', 'pay', 'stripe-return', 'manage'];
 
 // Single-page shell for the public site: reads the view from the URL (?view=...) so emailed
 // links (manage booking, waitlist invites, gateway returns) open the right screen.
@@ -45,6 +45,7 @@ export default class AssemvoSite extends LightningElement {
     get isCatalog() { return this.view === 'catalog'; }
     get isEvent() { return this.view === 'event'; }
     get isPay() { return this.view === 'pay'; }
+    get isStripeReturn() { return this.view === 'stripe-return'; }
     get isManage() { return this.view === 'manage'; }
     get year() { return new Date().getFullYear(); }
 }

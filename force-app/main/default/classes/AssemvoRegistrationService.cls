@@ -40,11 +40,14 @@ public without sharing class AssemvoRegistrationService {
 
     public static RegisterResult register(RegisterRequest req) {
         validate(req);
-        expireHolds(req.eventId);
 
         RegisterResult res = new RegisterResult();
         Datetime now = System.now();
         Assemvo_Event__c ev = lockEvent(req.eventId);
+        // Lapsed holds are released after the gateway callout (no DML may come before a callout);
+        // until then their seats are already counted as free.
+        List<Assemvo_Registration__c> stale = staleHolds(ev.Id);
+        Map<Id, Integer> staleSeats = staleSeatCounts(ev.Id, stale);
         if (ev.Status__c != 'Published') {
             throw new AssemvoException('Registration is not open for this event.');
         }
@@ -66,7 +69,13 @@ public without sharing class AssemvoRegistrationService {
 
         String email = req.email.trim().toLowerCase();
         String key = ev.Id + ':' + email;
-        if (![SELECT Id FROM Assemvo_Registration__c WHERE Unique_Key__c = :key LIMIT 1].isEmpty()) {
+        List<Assemvo_Registration__c> same = [SELECT Id, Status__c, Hold_Expires__c FROM Assemvo_Registration__c WHERE Unique_Key__c = :key LIMIT 1];
+        if (!same.isEmpty() && same[0].Status__c == PENDING && (same[0].Hold_Expires__c == null || same[0].Hold_Expires__c >= now)) {
+            res.status = 'PAYMENT_PENDING';
+            res.message = 'You already started a booking that is waiting for payment. Finish paying in the other tab, or try again in a few minutes.';
+            return res;
+        }
+        if (!same.isEmpty() && !(same[0].Status__c == PENDING && new Map<Id, Assemvo_Registration__c>(stale).containsKey(same[0].Id))) {
             res.status = 'DUPLICATE';
             res.message = 'You are already registered for this event. Use the link in your confirmation email to change or cancel.';
             return res;
@@ -74,13 +83,13 @@ public without sharing class AssemvoRegistrationService {
 
         List<Assemvo_Session__c> sessions = lockSessions(ev.Id, req.sessionIds);
         checkClashes(sessions);
-        if (ev.Capacity__c != null && available(ev.Capacity__c, ev.Seats_Taken__c, ev.Seats_Held__c) < 1) {
+        if (ev.Capacity__c != null && available(ev.Capacity__c, ev.Seats_Taken__c, ev.Seats_Held__c) + seats(staleSeats, ev.Id) < 1) {
             res.status = 'FULL';
             res.message = 'This event is fully booked. Join the waitlist and we will invite you first when a seat opens.';
             return res;
         }
         for (Assemvo_Session__c s : sessions) {
-            if (s.Capacity__c != null && available(s.Capacity__c, s.Seats_Taken__c, s.Seats_Held__c) < 1) {
+            if (s.Capacity__c != null && available(s.Capacity__c, s.Seats_Taken__c, s.Seats_Held__c) + seats(staleSeats, s.Id) < 1) {
                 res.status = 'SESSION_FULL';
                 res.message = '"' + s.Name + '" is full. Choose another session or join its waitlist.';
                 return res;
@@ -118,6 +127,12 @@ public without sharing class AssemvoRegistrationService {
                 Idempotency_Key__c = newToken().substring(0, 40));
             paySession = AssemvoPaymentRouter.adapterFor(cfg.DeveloperName).createPayment(payment, reg, req.returnUrl);
             payment.Gateway_Reference__c = paySession.gatewayReference;
+        }
+
+        if (!stale.isEmpty()) {
+            releaseStale(stale);
+            ev = lockEvent(ev.Id);
+            sessions = lockSessions(ev.Id, req.sessionIds);
         }
 
         if (contacts.isEmpty()) {
@@ -182,7 +197,7 @@ public without sharing class AssemvoRegistrationService {
             throw new AssemvoException(outcome != null && outcome.message != null ? outcome.message : 'Unknown payment.');
         }
         List<Assemvo_Payment__c> payments = [
-            SELECT Id, Status__c, Amount__c, Gateway__c, Registration__c
+            SELECT Id, Status__c, Amount__c, Gateway__c, Gateway_Reference__c, Token__c, Registration__c
             FROM Assemvo_Payment__c WHERE Gateway_Reference__c = :outcome.gatewayReference FOR UPDATE
         ];
         if (payments.isEmpty()) {
@@ -223,6 +238,7 @@ public without sharing class AssemvoRegistrationService {
             }
         }
         if (!seatOk) {
+            p.Token__c = outcome.token;
             AssemvoPaymentTypes.Outcome refund = AssemvoPaymentRouter.adapterFor(p.Gateway__c).refund(p, p.Amount__c, 'Seat no longer available');
             p.Status__c = refund.success ? 'Refunded' : 'Succeeded';
             p.Token__c = outcome.token;
@@ -311,7 +327,7 @@ public without sharing class AssemvoRegistrationService {
         List<Assemvo_Session_Registration__c> picks = activePicks(reg.Id);
         Map<Id, Assemvo_Session__c> sessions = lockSessionsById(picks);
         List<Assemvo_Payment__c> paid = [
-            SELECT Id, Gateway__c, Amount__c, Refunded_Amount__c FROM Assemvo_Payment__c
+            SELECT Id, Gateway__c, Gateway_Reference__c, Token__c, Amount__c, Refunded_Amount__c FROM Assemvo_Payment__c
             WHERE Registration__c = :reg.Id AND Status__c = 'Succeeded' FOR UPDATE
         ];
 
@@ -427,16 +443,43 @@ public without sharing class AssemvoRegistrationService {
 
     /** Releases seats held by unpaid registrations whose hold time has passed. */
     public static Integer expireHolds(String eventId) {
+        List<Assemvo_Registration__c> stale = staleHolds(eventId);
+        releaseStale(stale);
+        return stale.size();
+    }
+
+    private static List<Assemvo_Registration__c> staleHolds(String eventId) {
         Datetime now = System.now();
-        List<Assemvo_Registration__c> stale = String.isBlank(eventId)
+        return String.isBlank(eventId)
             ? [SELECT Id, Name, Event__c, Status__c, Unique_Key__c, Email__c FROM Assemvo_Registration__c WHERE Status__c = :PENDING AND Hold_Expires__c < :now LIMIT 25]
             : [SELECT Id, Name, Event__c, Status__c, Unique_Key__c, Email__c FROM Assemvo_Registration__c WHERE Status__c = :PENDING AND Hold_Expires__c < :now AND Event__c = :eventId LIMIT 25];
+    }
+
+    /** Seats (event and per session) that lapsed holds still occupy. */
+    private static Map<Id, Integer> staleSeatCounts(Id eventId, List<Assemvo_Registration__c> stale) {
+        Map<Id, Integer> counts = new Map<Id, Integer>();
+        if (stale.isEmpty()) {
+            return counts;
+        }
+        counts.put(eventId, stale.size());
+        for (Assemvo_Session_Registration__c sr : [
+            SELECT Session__c FROM Assemvo_Session_Registration__c WHERE Registration__c IN :stale AND Status__c = 'Held'
+        ]) {
+            counts.put(sr.Session__c, seats(counts, sr.Session__c) + 1);
+        }
+        return counts;
+    }
+
+    private static Integer seats(Map<Id, Integer> counts, Id key) {
+        return counts.containsKey(key) ? counts.get(key) : 0;
+    }
+
+    private static void releaseStale(List<Assemvo_Registration__c> stale) {
         for (Assemvo_Registration__c reg : stale) {
             Assemvo_Event__c ev = lockEvent(reg.Event__c);
             List<Assemvo_Session_Registration__c> picks = activePicks(reg.Id);
             releaseHold(reg, ev, picks, lockSessionsById(picks));
         }
-        return stale.size();
     }
 
     private static void releaseHold(Assemvo_Registration__c reg, Assemvo_Event__c ev, List<Assemvo_Session_Registration__c> picks, Map<Id, Assemvo_Session__c> sessions) {

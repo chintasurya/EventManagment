@@ -1,0 +1,12 @@
+.steps { display: flex; gap: 8px; font-size: 13px; color: #8a949e; font-weight: 700; margin-bottom: 14px; }
+.steps .on { color: #3b2a6b; }
+.box { max-width: 560px; background: #fff; border: 1px solid #e1e5e9; border-radius: 12px; padding: 18px 20px; }
+.gh { display: flex; justify-content: space-between; font-size: 12px; color: #635bff; font-weight: 700; margin-bottom: 10px; }
+.lock { background: #efeeff; padding: 3px 9px; border-radius: 9px; }
+h3 { margin: 0 0 10px; font-size: 18px; }
+.muted { color: #5b6670; }
+.notice { background: #fff7e6; border: 1px solid #f3d38a; padding: 10px; border-radius: 8px; }
+.error { color: #b42318; font-weight: 700; }
+.btn { padding: 11px 18px; background: #3b2a6b; color: #fff; border: none; border-radius: 8px; font-weight: 700; cursor: pointer; }
+.spin { display: inline-block; width: 12px; height: 12px; border: 2px solid #c9c4ee; border-top-color: #635bff; border-radius: 50%; margin-right: 8px; animation: s 0.8s linear infinite; vertical-align: -1px; }
+@keyframes s { to { transform: rotate(360deg); } }

@@ -2,6 +2,7 @@
 <PermissionSet xmlns="http://soap.sforce.com/2006/04/metadata">
     <applicationVisibilities><application>Assemvo</application><visible>true</visible></applicationVisibilities>
     <classAccesses><apexClass>AssemvoStaffController</apexClass><enabled>true</enabled></classAccesses>
+    <classAccesses><apexClass>AssemvoAiController</apexClass><enabled>true</enabled></classAccesses>
     <description>Full access to Assemvo for organizers and admins.</description>
     <hasActivationRequired>false</hasActivationRequired>
     <label>Assemvo Admin</label>
@@ -48,6 +49,10 @@
     <objectPermissions>
         <allowCreate>true</allowCreate><allowDelete>true</allowDelete><allowEdit>true</allowEdit><allowRead>true</allowRead>
         <modifyAllRecords>true</modifyAllRecords><object>Assemvo_Meeting_Config__c</object><viewAllRecords>true</viewAllRecords>
+    </objectPermissions>
+    <objectPermissions>
+        <allowCreate>true</allowCreate><allowDelete>true</allowDelete><allowEdit>true</allowEdit><allowRead>true</allowRead>
+        <modifyAllRecords>true</modifyAllRecords><object>Assemvo_Integration_Config__c</object><viewAllRecords>true</viewAllRecords>
     </objectPermissions>
     <objectPermissions>
         <allowCreate>true</allowCreate><allowDelete>true</allowDelete><allowEdit>true</allowEdit><allowRead>true</allowRead>
@@ -148,6 +153,16 @@
     <fieldPermissions><editable>true</editable><field>Assemvo_Meeting_Config__c.Private_Key__c</field><readable>true</readable></fieldPermissions>
     <fieldPermissions><editable>true</editable><field>Assemvo_Meeting_Config__c.Last_Test_Result__c</field><readable>true</readable></fieldPermissions>
     <fieldPermissions><editable>true</editable><field>Assemvo_Meeting_Config__c.Last_Tested__c</field><readable>true</readable></fieldPermissions>
+    <fieldPermissions><editable>true</editable><field>Assemvo_Integration_Config__c.Kind__c</field><readable>true</readable></fieldPermissions>
+    <fieldPermissions><editable>true</editable><field>Assemvo_Integration_Config__c.Provider__c</field><readable>true</readable></fieldPermissions>
+    <fieldPermissions><editable>true</editable><field>Assemvo_Integration_Config__c.Active__c</field><readable>true</readable></fieldPermissions>
+    <fieldPermissions><editable>true</editable><field>Assemvo_Integration_Config__c.Secret_Key__c</field><readable>true</readable></fieldPermissions>
+    <fieldPermissions><editable>true</editable><field>Assemvo_Integration_Config__c.Webhook_Secret__c</field><readable>true</readable></fieldPermissions>
+    <fieldPermissions><editable>true</editable><field>Assemvo_Integration_Config__c.Public_Key__c</field><readable>true</readable></fieldPermissions>
+    <fieldPermissions><editable>true</editable><field>Assemvo_Integration_Config__c.Currency__c</field><readable>true</readable></fieldPermissions>
+    <fieldPermissions><editable>true</editable><field>Assemvo_Integration_Config__c.Model__c</field><readable>true</readable></fieldPermissions>
+    <fieldPermissions><editable>true</editable><field>Assemvo_Integration_Config__c.Last_Test_Result__c</field><readable>true</readable></fieldPermissions>
+    <fieldPermissions><editable>true</editable><field>Assemvo_Integration_Config__c.Last_Tested__c</field><readable>true</readable></fieldPermissions>
     <fieldPermissions><editable>true</editable><field>Assemvo_Refund__c.Amount__c</field><readable>true</readable></fieldPermissions>
     <fieldPermissions><editable>true</editable><field>Assemvo_Refund__c.Reason__c</field><readable>true</readable></fieldPermissions>
     <fieldPermissions><editable>true</editable><field>Assemvo_Refund__c.Status__c</field><readable>true</readable></fieldPermissions>

@@ -4,6 +4,10 @@
         <apexClass>AssemvoSiteController</apexClass>
         <enabled>true</enabled>
     </classAccesses>
+    <classAccesses>
+        <apexClass>AssemvoPaymentWebhook</apexClass>
+        <enabled>true</enabled>
+    </classAccesses>
     <description>Lets the public Assemvo site's guest user call the site controller. No direct object access: all reads and writes go through validated Apex.</description>
     <hasActivationRequired>false</hasActivationRequired>
     <label>Assemvo Guest</label>

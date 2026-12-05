@@ -106,7 +106,7 @@ SPEC = {
         ('Last_Name__c', 'Last Name', {'type': 'Text', 'length': 80}),
         ('Email__c', 'Email', {'type': 'Email'}),
         ('Preferences__c', 'Preferences', {'type': 'TextArea'}),
-        ('Status__c', 'Status', pick('Waiting', 'Invited', 'Converted', 'Expired')),
+        ('Status__c', 'Status', pick('Waiting', 'Invited', 'Converted', 'Expired', 'Transferred')),
         ('Invited_At__c', 'Invited At', {'type': 'DateTime'}),
         ('Unique_Key__c', 'Unique Key', {'type': 'Text', 'length': 255, 'unique': True, 'external': True}),
     ], 'Custom62: Hourglass'),
@@ -134,6 +134,18 @@ SPEC = {
         ('Last_Test_Result__c', 'Last Test Result', {'type': 'Text', 'length': 255}),
         ('Last_Tested__c', 'Last Tested', {'type': 'DateTime'}),
     ], None),
+    'Assemvo_Integration_Config__c': ('Integration Setting', 'Integration Settings', ('Setting Name', 'Text'), [
+        ('Kind__c', 'Kind', pick('Payment', 'AI')),
+        ('Provider__c', 'Provider', pick('Stripe', 'Anthropic Claude')),
+        ('Active__c', 'Active', {'type': 'Checkbox', 'default': 'false'}),
+        ('Secret_Key__c', 'Secret Key', {'type': 'EncryptedText', 'length': 175}),
+        ('Webhook_Secret__c', 'Webhook Signing Secret', {'type': 'EncryptedText', 'length': 175}),
+        ('Public_Key__c', 'Publishable Key', {'type': 'Text', 'length': 255}),
+        ('Currency__c', 'Currency', {'type': 'Text', 'length': 3}),
+        ('Model__c', 'Model', {'type': 'Text', 'length': 80}),
+        ('Last_Test_Result__c', 'Last Test Result', {'type': 'Text', 'length': 255}),
+        ('Last_Tested__c', 'Last Tested', {'type': 'DateTime'}),
+    ], None),
     'Assemvo_Refund__c': ('Refund', 'Refunds', ('Refund Number', 'AutoNumber'), [
         ('Payment__c', 'Payment', {'type': 'MasterDetail', 'ref': 'Assemvo_Payment__c', 'rel': 'Refunds'}),
         ('Amount__c', 'Amount', {'type': 'Currency', 'precision': 10, 'scale': 2}),
@@ -157,7 +169,7 @@ LIST_VIEWS = {
 }
 
 # Holds meeting provider keys: private to its owner and admins.
-PRIVATE_OBJECTS = {'Assemvo_Meeting_Config__c'}
+PRIVATE_OBJECTS = {'Assemvo_Meeting_Config__c', 'Assemvo_Integration_Config__c'}
 
 TAB_OBJECTS = ['Assemvo_Event__c', 'Assemvo_Session__c', 'Assemvo_Speaker__c', 'Assemvo_Registration__c', 'Assemvo_Waitlist_Entry__c', 'Assemvo_Payment__c']
 
@@ -281,7 +293,7 @@ def main():
     flds = ''.join(f'''
     <fieldPermissions><editable>{'false' if ro else 'true'}</editable><field>{o}.{f}</field><readable>true</readable></fieldPermissions>''' for o, f, ro in fields_for_perms)
     tabset = ''.join(f'\n    <tabSettings><tab>{t}</tab><visibility>Visible</visibility></tabSettings>' for t in ['Assemvo_360'] + TAB_OBJECTS)
-    classes = ''.join(f'\n    <classAccesses><apexClass>{c}</apexClass><enabled>true</enabled></classAccesses>' for c in ['AssemvoStaffController'])
+    classes = ''.join(f'\n    <classAccesses><apexClass>{c}</apexClass><enabled>true</enabled></classAccesses>' for c in ['AssemvoStaffController', 'AssemvoAiController'])
     w(os.path.join(ROOT, 'permissionsets', 'Assemvo_Admin.permissionset-meta.xml'), f'''<PermissionSet xmlns="{NS}">
     <applicationVisibilities><application>Assemvo</application><visible>true</visible></applicationVisibilities>{classes}
     <description>Full access to Assemvo for organizers and admins.</description>

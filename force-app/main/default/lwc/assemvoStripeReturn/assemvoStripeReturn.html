@@ -1,0 +1,17 @@
+<template>
+    <div class="wrap">
+        <div class="steps"><span>1 Sessions</span><span>›</span><span class="on">2 Pay</span><span>›</span><span>3 Confirmed</span></div>
+        <div class="box">
+            <div class="gh"><span>STRIPE CHECKOUT</span><span class="lock">Secure</span></div>
+            <h3>{title}</h3>
+            <template lwc:if={busy}>
+                <p class="muted"><span class="spin"></span>{waitingText}</p>
+            </template>
+            <template lwc:else>
+                <template lwc:if={message}><p class="notice">{message}</p></template>
+                <template lwc:if={error}><p class="error">{error}</p></template>
+                <button class="btn" onclick={home}>Back to events</button>
+            </template>
+        </div>
+    </div>
+</template>

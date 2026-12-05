@@ -113,6 +113,54 @@ public without sharing class AssemvoSiteController {
     }
 
     /** The test gateway's "pay" button: sends a signed result back, like a real gateway webhook. */
+    /** Stripe sent the attendee back: confirm only after Salesforce has read the session from Stripe. */
+    @AuraEnabled
+    public static AssemvoRegistrationService.PaymentResult completeStripePayment(String sessionId, String returnUrl) {
+        try {
+            AssemvoPaymentTypes.Outcome o = new AssemvoStripeGateway().verifySession(sessionId);
+            if (o.pending) {
+                AssemvoRegistrationService.PaymentResult pr = new AssemvoRegistrationService.PaymentResult();
+                pr.status = 'PENDING';
+                pr.message = 'Stripe has not confirmed the payment yet. We will email you as soon as it does.';
+                return pr;
+            }
+            return AssemvoRegistrationService.applyPaymentOutcome(o, returnUrl);
+        } catch (Exception e) {
+            throw fail(e);
+        }
+    }
+
+    /** The attendee left Stripe's page without paying: end the checkout and free the held seat. */
+    @AuraEnabled
+    public static AssemvoRegistrationService.PaymentResult cancelStripePayment(String key, String returnUrl) {
+        try {
+            List<Assemvo_Payment__c> ps = String.isBlank(key) || key.length() < 32 ? new List<Assemvo_Payment__c>() : [
+                SELECT Gateway_Reference__c, Status__c FROM Assemvo_Payment__c
+                WHERE Idempotency_Key__c = :key AND Gateway__c = :AssemvoStripeGateway.NAME LIMIT 1
+            ];
+            if (ps.isEmpty()) {
+                throw new AssemvoRegistrationService.AssemvoException('This payment link is not valid.');
+            }
+            AssemvoRegistrationService.PaymentResult pr = new AssemvoRegistrationService.PaymentResult();
+            if (ps[0].Status__c != 'Initiated') {
+                pr.status = ps[0].Status__c == 'Succeeded' ? 'CONFIRMED' : 'ALREADY_PROCESSED';
+                pr.message = ps[0].Status__c == 'Succeeded' ? 'This payment already went through. Check your email for the confirmation.' : 'This checkout has already ended.';
+                return pr;
+            }
+            AssemvoStripeGateway gw = new AssemvoStripeGateway();
+            gw.expireSession(ps[0].Gateway_Reference__c);
+            AssemvoPaymentTypes.Outcome o = new AssemvoPaymentTypes.Outcome();
+            o.gatewayReference = ps[0].Gateway_Reference__c;
+            o.success = false;
+            pr = AssemvoRegistrationService.applyPaymentOutcome(o, returnUrl);
+            pr.status = 'CANCELLED';
+            pr.message = 'Payment cancelled. Your seat has been released; you can book again any time.';
+            return pr;
+        } catch (Exception e) {
+            throw fail(e);
+        }
+    }
+
     @AuraEnabled
     public static AssemvoRegistrationService.PaymentResult completeTestPayment(String ref, String sig, String result, String last4, String returnUrl) {
         try {
@@ -219,7 +267,7 @@ public without sharing class AssemvoSiteController {
     private static AuraHandledException fail(Exception e) {
         String msg = e instanceof AssemvoRegistrationService.AssemvoException || e instanceof AuraHandledException
             ? e.getMessage()
-            : 'Something went wrong. Please try again.';
+            : (e instanceof AssemvoStripeGateway.StripeException ? 'Online payment is not available right now. Please try again later.' : 'Something went wrong. Please try again.');
         if (!(e instanceof AssemvoRegistrationService.AssemvoException)) {
             System.debug(LoggingLevel.ERROR, e.getTypeName() + ': ' + e.getMessage() + '\n' + e.getStackTraceString());
         }

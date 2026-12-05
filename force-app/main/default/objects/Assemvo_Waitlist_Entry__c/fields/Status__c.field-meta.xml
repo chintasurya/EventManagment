@@ -8,5 +8,6 @@
         <value><fullName>Invited</fullName><default>false</default><label>Invited</label></value>
         <value><fullName>Converted</fullName><default>false</default><label>Converted</label></value>
         <value><fullName>Expired</fullName><default>false</default><label>Expired</label></value>
+        <value><fullName>Transferred</fullName><default>false</default><label>Transferred</label></value>
     </valueSetDefinition></valueSet>
 </CustomField>

@@ -84,8 +84,8 @@ public with sharing class AssemvoStaffController {
             Map<String, Integer> byDay = new Map<String, Integer>();
             Integer last30 = 0;
             for (AggregateResult ar : [
-                SELECT DAY_ONLY(convertTimezone(CreatedDate)) d, COUNT(Id) c FROM Assemvo_Registration__c
-                WHERE CreatedDate = LAST_N_DAYS:29 AND Status__c IN ('Confirmed', 'Cancelled') GROUP BY DAY_ONLY(convertTimezone(CreatedDate))
+                SELECT DAY_ONLY(convertTimezone(Confirmed_At__c)) d, COUNT(Id) c FROM Assemvo_Registration__c
+                WHERE Confirmed_At__c = LAST_N_DAYS:29 AND Status__c IN ('Confirmed', 'Cancelled') GROUP BY DAY_ONLY(convertTimezone(Confirmed_At__c))
             ]) {
                 Integer c = (Integer) ar.get('c');
                 byDay.put(String.valueOf((Date) ar.get('d')), c);
@@ -430,6 +430,88 @@ public with sharing class AssemvoStaffController {
         return result;
     }
 
+    // ---------- payment gateway settings (Stripe) ----------
+
+    /** Payment settings without secrets: keys are only reported as a short hint. */
+    @AuraEnabled
+    public static Map<String, Object> getPaymentSettings() {
+        try {
+            Assemvo_Integration_Config__c c = AssemvoIntegrations.config(AssemvoIntegrations.PAYMENT);
+            if (c == null) {
+                return new Map<String, Object>{ 'provider' => 'Test gateway', 'active' => false, 'currency' => 'usd' };
+            }
+            return new Map<String, Object>{
+                'provider' => c.Provider__c, 'active' => c.Active__c, 'currency' => String.isBlank(c.Currency__c) ? 'usd' : c.Currency__c,
+                'publishableKey' => c.Public_Key__c, 'keyHint' => AssemvoIntegrations.keyHint(c.Secret_Key__c),
+                'hasWebhookSecret' => String.isNotBlank(c.Webhook_Secret__c),
+                'testMode' => c.Secret_Key__c == null || c.Secret_Key__c.contains('_test_'),
+                'webhookUrl' => AssemvoConfig.siteUrl().removeEnd('/') + '/services/apexrest/assemvo/webhook/Stripe',
+                'lastTestResult' => c.Last_Test_Result__c, 'lastTested' => c.Last_Tested__c
+            };
+        } catch (Exception e) {
+            throw fail(e);
+        }
+    }
+
+    @AuraEnabled
+    public static void savePaymentSettings(String settingsJson) {
+        try {
+            Map<String, Object> m = (Map<String, Object>) JSON.deserializeUntyped(settingsJson);
+            Assemvo_Integration_Config__c c = AssemvoIntegrations.config(AssemvoIntegrations.PAYMENT);
+            if (c == null) {
+                c = new Assemvo_Integration_Config__c(Name = 'Payments', Kind__c = AssemvoIntegrations.PAYMENT);
+            }
+            c.Provider__c = AssemvoIntegrations.STRIPE;
+            String secret = (String) m.get('secretKey');
+            if (String.isNotBlank(secret)) {
+                secret = secret.trim();
+                if (!Pattern.matches('(sk|rk)_(test|live)_[A-Za-z0-9]{10,160}', secret)) {
+                    throw err('That does not look like a Stripe secret key (it starts with sk_test_ or sk_live_).');
+                }
+                c.Secret_Key__c = secret;
+            }
+            String hook = (String) m.get('webhookSecret');
+            if (String.isNotBlank(hook)) {
+                if (!hook.trim().startsWith('whsec_')) {
+                    throw err('The webhook signing secret starts with whsec_.');
+                }
+                c.Webhook_Secret__c = hook.trim();
+            }
+            String pk = (String) m.get('publishableKey');
+            c.Public_Key__c = String.isBlank(pk) ? null : pk.trim();
+            String cur = (String) m.get('currency');
+            c.Currency__c = String.isBlank(cur) ? 'usd' : cur.trim().toLowerCase().left(3);
+            c.Active__c = m.get('active') == true && String.isNotBlank(c.Secret_Key__c);
+            if (m.get('active') == true && String.isBlank(c.Secret_Key__c)) {
+                throw err('Add the Stripe secret key before switching Stripe on.');
+            }
+            Database.upsert(c, AccessLevel.USER_MODE);
+            AssemvoIntegrations.clearCache();
+        } catch (Exception e) {
+            throw fail(e);
+        }
+    }
+
+    @AuraEnabled
+    public static String testPaymentSettings() {
+        Assemvo_Integration_Config__c c = AssemvoIntegrations.config(AssemvoIntegrations.PAYMENT);
+        String result;
+        try {
+            if (c == null || String.isBlank(c.Secret_Key__c)) {
+                throw err('Save a Stripe secret key first.');
+            }
+            result = AssemvoStripeGateway.testConnection(c);
+        } catch (Exception e) {
+            result = 'Failed: ' + e.getMessage();
+        }
+        if (c != null) {
+            c.Last_Test_Result__c = result.left(255);
+            c.Last_Tested__c = System.now();
+            update c;
+        }
+        return result;
+    }
+
     private static String activeProvider() {
         Assemvo_Meeting_Config__c c = AssemvoMeetingService.config();
         return c != null && c.Active__c ? c.Provider__c : null;
@@ -486,6 +568,6 @@ public with sharing class AssemvoStaffController {
         if (e instanceof AuraHandledException) {
             return (AuraHandledException) e;
         }
-        return err((e instanceof AssemvoRegistrationService.AssemvoException || e instanceof AssemvoLifecycleService.LifecycleException || e instanceof AssemvoMeetingService.MeetingException) ? e.getMessage() : e.getTypeName() + ': ' + e.getMessage());
+        return err((e instanceof AssemvoRegistrationService.AssemvoException || e instanceof AssemvoLifecycleService.LifecycleException || e instanceof AssemvoMeetingService.MeetingException || e instanceof AssemvoStripeGateway.StripeException) ? e.getMessage() : e.getTypeName() + ': ' + e.getMessage());
     }
 }

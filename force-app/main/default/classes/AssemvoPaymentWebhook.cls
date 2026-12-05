@@ -18,8 +18,16 @@ global without sharing class AssemvoPaymentWebhook {
                 return;
             }
             Map<String, String> params = new Map<String, String>(req.params);
+            for (String h : req.headers.keySet()) {
+                params.put('header:' + h.toLowerCase(), req.headers.get(h));
+            }
             String body = req.requestBody == null ? '' : req.requestBody.toString();
             AssemvoPaymentTypes.Outcome o = AssemvoPaymentRouter.adapterFor(gateway).parseWebhook(params, body);
+            if (o.ignored) {
+                res.statusCode = 200;
+                res.responseBody = Blob.valueOf('{"status":"ignored"}');
+                return;
+            }
             if (o.gatewayReference == null) {
                 res.statusCode = 401;
                 res.responseBody = Blob.valueOf('{"error":"invalid signature"}');

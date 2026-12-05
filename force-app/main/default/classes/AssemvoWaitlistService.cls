@@ -62,6 +62,12 @@ public without sharing class AssemvoWaitlistService {
         return waiting.size();
     }
 
+    /** Invites specific waiting entries (for example people moved to a new date or overflow session). */
+    public static Integer inviteEntries(List<Assemvo_Waitlist_Entry__c> entries, String returnUrl) {
+        markInvited(entries, returnUrl);
+        return entries.size();
+    }
+
     private static void markInvited(List<Assemvo_Waitlist_Entry__c> entries, String returnUrl) {
         if (entries.isEmpty()) {
             return;
