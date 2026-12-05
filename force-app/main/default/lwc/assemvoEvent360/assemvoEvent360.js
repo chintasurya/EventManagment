@@ -414,7 +414,7 @@ export default class AssemvoEvent360 extends LightningElement {
             const pct = s.capacity ? Math.min(100, Math.round((s.taken / s.capacity) * 100)) : 0;
             return {
                 ...s,
-                when: `${this.fmt(s.start)} to ${this.time(s.end)}`,
+                when: s.start ? `${this.fmt(s.start)}${s.end ? ' to ' + this.time(s.end) : ''}` : 'Time to be announced',
                 seats: s.capacity ? `${s.taken} / ${s.capacity}` : `${s.taken} booked`,
                 fill: `width:${pct}%`,
                 trackStyle: s.trackColor ? `background:${s.trackColor}` : '',
