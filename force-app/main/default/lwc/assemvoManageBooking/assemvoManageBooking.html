@@ -35,6 +35,15 @@
                 </template>
             </div>
             <aside class="side">
+                <template lwc:if={hasQr}>
+                    <div class="box qrbox">
+                        <b>Your check-in QR code</b>
+                        <p class="muted">Show this at the door. Staff scan it to check you in.</p>
+                        <svg class="qr" viewBox={qrView} xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Check-in QR code"><rect width="100%" height="100%" fill="#fff"></rect><path d={qrPath} fill="#000"></path></svg>
+                        <div class="code">{b.checkInCode}</div>
+                        <template lwc:if={b.attended}><div class="checked">✓ Checked in</div></template>
+                    </div>
+                </template>
                 <template lwc:if={b.joinLink}>
                     <div class="box join"><b>Joining online?</b><p>Your link works from anywhere, including outside the US.</p><a class="btn wide" href={b.joinLink} target="_blank">Open join link</a></div>
                 </template>

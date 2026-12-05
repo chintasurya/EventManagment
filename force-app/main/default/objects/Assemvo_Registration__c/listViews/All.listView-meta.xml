@@ -8,6 +8,7 @@
     <columns>Email__c</columns>
     <columns>Ticket_Type__c</columns>
     <columns>Status__c</columns>
+    <columns>Attended__c</columns>
     <columns>Amount__c</columns>
     <columns>CREATED_DATE</columns>
     <filterScope>Everything</filterScope>

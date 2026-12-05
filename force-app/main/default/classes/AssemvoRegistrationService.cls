@@ -105,7 +105,8 @@ public without sharing class AssemvoRegistrationService {
             Manage_Token_Hash__c = hash(token),
             Status__c = free ? CONFIRMED : PENDING,
             Confirmed_At__c = free ? now : null,
-            Hold_Expires__c = free ? null : now.addMinutes(AssemvoConfig.holdMinutes())
+            Hold_Expires__c = free ? null : now.addMinutes(AssemvoConfig.holdMinutes()),
+            Check_In_Code__c = free ? newCheckInCode() : null
         );
 
         // Gateway callout (if any) happens before the first DML.
@@ -258,6 +259,9 @@ public without sharing class AssemvoRegistrationService {
         reg.Hold_Expires__c = null;
         reg.Manage_Token_Hash__c = hash(token);
         reg.Unique_Key__c = reg.Event__c + ':' + reg.Email__c;
+        if (String.isBlank(reg.Check_In_Code__c)) {
+            reg.Check_In_Code__c = newCheckInCode();
+        }
         update ev;
         update sessions.values();
         update picks;
@@ -286,7 +290,15 @@ public without sharing class AssemvoRegistrationService {
     }
 
     public static void cancel(String token, String returnUrl) {
-        Assemvo_Registration__c reg = findByToken(token, true);
+        doCancel(findByToken(token, true), returnUrl, 'Cancelled by attendee');
+    }
+
+    /** Staff cancellation from the Event 360 workspace (same refund rules as the attendee link). */
+    public static void cancelById(Id regId, String returnUrl) {
+        doCancel(lockRegistration(regId), returnUrl, 'Cancelled by staff');
+    }
+
+    private static void doCancel(Assemvo_Registration__c reg, String returnUrl, String reason) {
         if (reg.Status__c != CONFIRMED) {
             throw new AssemvoException('This registration is already ' + reg.Status__c.toLowerCase() + '.');
         }
@@ -306,8 +318,8 @@ public without sharing class AssemvoRegistrationService {
                 continue;
             }
             Decimal amt = p.Amount__c - nz(p.Refunded_Amount__c);
-            AssemvoPaymentTypes.Outcome o = AssemvoPaymentRouter.adapterFor(p.Gateway__c).refund(p, amt, 'Cancelled by attendee');
-            refunds.add(new Assemvo_Refund__c(Payment__c = p.Id, Amount__c = amt, Reason__c = 'Cancelled by attendee',
+            AssemvoPaymentTypes.Outcome o = AssemvoPaymentRouter.adapterFor(p.Gateway__c).refund(p, amt, reason);
+            refunds.add(new Assemvo_Refund__c(Payment__c = p.Id, Amount__c = amt, Reason__c = reason,
                 Status__c = o.success ? 'Succeeded' : 'Failed', Gateway_Reference__c = o.gatewayReference));
             if (o.success) {
                 p.Status__c = 'Refunded';
@@ -468,7 +480,7 @@ public without sharing class AssemvoRegistrationService {
     }
 
     private static Assemvo_Registration__c lockRegistration(Id regId) {
-        return [SELECT Id, Name, Event__c, Status__c, Email__c, Unique_Key__c FROM Assemvo_Registration__c WHERE Id = :regId FOR UPDATE];
+        return [SELECT Id, Name, Event__c, Status__c, Email__c, Unique_Key__c, Check_In_Code__c, Amount__c FROM Assemvo_Registration__c WHERE Id = :regId FOR UPDATE];
     }
 
     private static List<Assemvo_Session__c> lockSessions(Id eventId, List<String> ids) {
@@ -529,6 +541,20 @@ public without sharing class AssemvoRegistrationService {
 
     private static Decimal nz(Decimal d) {
         return d == null ? 0 : d;
+    }
+
+    /** Short code printed in the QR code and shown to attendees (no look-alike characters). */
+    public static String newCheckInCode() {
+        String chars = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+        String code = '';
+        for (Integer i = 0; i < 10; i++) {
+            Integer idx = Math.mod(Crypto.getRandomInteger(), chars.length());
+            if (idx < 0) {
+                idx += chars.length();
+            }
+            code += chars.substring(idx, idx + 1);
+        }
+        return code;
     }
 
     private static String newToken() {

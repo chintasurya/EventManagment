@@ -18,6 +18,11 @@ public without sharing class AssemvoConfig {
         return setting != null ? setting.Site_URL__c : null;
     }
 
+    /** Staff check-in link encoded in each attendee's QR code: opens Event 360 and checks them in. */
+    public static String checkInUrl(String code) {
+        return URL.getOrgDomainUrl().toExternalForm() + '/lightning/n/Assemvo_360?c__checkin=' + code;
+    }
+
     public static String senderName() {
         return setting != null && String.isNotBlank(setting.Sender_Name__c) ? setting.Sender_Name__c : 'Assemvo Events';
     }

@@ -30,7 +30,8 @@ SPEC = {
         ('Online_Join_Link__c', 'Online Join Link', {'type': 'Url'}),
         ('Waitlist_Enabled__c', 'Waitlist Enabled', {'type': 'Checkbox', 'default': 'true'}),
         ('Business_Unit__c', 'Business Unit', {'type': 'Text', 'length': 80}),
-        ('Payment_Gateway__c', 'Payment Gateway', {'type': 'Text', 'length': 80, 'help': 'Developer name of a Assemvo Payment Gateway setting. Blank uses the default gateway.'}),
+        ('Payment_Gateway__c', 'Payment Gateway', {'type': 'Text', 'length': 80, 'help': 'Developer name of an Assemvo Payment Gateway setting. Blank uses the default gateway.'}),
+        ('No_Shows_Processed__c', 'No-Show Emails Sent', {'type': 'Checkbox', 'default': 'false', 'help': 'Set when follow-up emails have gone to registrants who did not attend.'}),
     ], 'Custom20: Calendar'),
     'Assemvo_Track__c': ('Track', 'Tracks', ('Track Name', 'Text'), [
         ('Event__c', 'Event Program', {'type': 'MasterDetail', 'ref': 'Assemvo_Event__c', 'rel': 'Tracks'}),
@@ -85,6 +86,10 @@ SPEC = {
         ('Confirmed_At__c', 'Confirmed At', {'type': 'DateTime'}),
         ('Cancelled_At__c', 'Cancelled At', {'type': 'DateTime'}),
         ('Session_Count__c', 'Sessions', {'type': 'Summary', 'op': 'count', 'child': 'Assemvo_Session_Registration__c.Registration__c'}),
+        ('Check_In_Code__c', 'Check-In Code', {'type': 'Text', 'length': 20, 'unique': True, 'external': True}),
+        ('Attended__c', 'Attended', {'type': 'Checkbox', 'default': 'false'}),
+        ('Attended_At__c', 'Attended At', {'type': 'DateTime'}),
+        ('No_Show_Email_Sent__c', 'No-Show Email Sent', {'type': 'Checkbox', 'default': 'false'}),
     ], 'Custom18: Form'),
     'Assemvo_Session_Registration__c': ('Session Registration', 'Session Registrations', ('Session Registration Number', 'AutoNumber'), [
         ('Registration__c', 'Registration', {'type': 'MasterDetail', 'ref': 'Assemvo_Registration__c', 'rel': 'Session_Registrations'}),
@@ -128,7 +133,7 @@ LIST_VIEWS = {
     'Assemvo_Event__c': ['NAME', 'Type__c', 'Format__c', 'Status__c', 'Start__c', 'Venue__c', 'Capacity__c', 'Seats_Taken__c', 'Seats_Available__c'],
     'Assemvo_Session__c': ['NAME', 'Event__c', 'Track__c', 'Start__c', 'Room__c', 'Capacity__c', 'Seats_Taken__c', 'Seats_Available__c'],
     'Assemvo_Speaker__c': ['NAME', 'Title__c', 'Organization__c'],
-    'Assemvo_Registration__c': ['NAME', 'Event__c', 'First_Name__c', 'Last_Name__c', 'Email__c', 'Ticket_Type__c', 'Status__c', 'Amount__c', 'CREATED_DATE'],
+    'Assemvo_Registration__c': ['NAME', 'Event__c', 'First_Name__c', 'Last_Name__c', 'Email__c', 'Ticket_Type__c', 'Status__c', 'Attended__c', 'Amount__c', 'CREATED_DATE'],
     'Assemvo_Waitlist_Entry__c': ['NAME', 'Event__c', 'Session__c', 'First_Name__c', 'Last_Name__c', 'Email__c', 'Status__c', 'Invited_At__c', 'CREATED_DATE'],
     'Assemvo_Payment__c': ['NAME', 'Registration__c', 'Gateway__c', 'Amount__c', 'Status__c', 'Last4__c', 'Refunded_Amount__c', 'CREATED_DATE'],
     'Assemvo_Ticket_Type__c': ['NAME', 'Event__c', 'Price__c', 'Audience__c', 'Active__c'],
@@ -229,13 +234,15 @@ def main():
 ''')
 
     # Lightning app
-    tabs = ''.join(f'\n    <tabs>{t}</tabs>' for t in ['standard-home'] + TAB_OBJECTS + ['standard-report', 'standard-Dashboard'])
+    # The Event 360 page is the staff workspace; object tabs stay available but are not in the app's navigation.
+    tabs = ''.join(f'\n    <tabs>{t}</tabs>' for t in ['Assemvo_360', 'standard-report', 'standard-Dashboard'])
     w(os.path.join(ROOT, 'applications', 'Assemvo.app-meta.xml'), f'''<CustomApplication xmlns="{NS}">
     <brand>
         <headerColor>#3B2A6B</headerColor>
         <shouldOverrideOrgTheme>false</shouldOverrideOrgTheme>
     </brand>
     <description>Assemvo: event, class and conference management.</description>
+    <formFactors>Small</formFactors>
     <formFactors>Large</formFactors>
     <isNavAutoTempTabsDisabled>false</isNavAutoTempTabsDisabled>
     <isNavPersonalizationDisabled>false</isNavPersonalizationDisabled>
@@ -253,9 +260,10 @@ def main():
     </objectPermissions>''' for o in SPEC)
     flds = ''.join(f'''
     <fieldPermissions><editable>{'false' if ro else 'true'}</editable><field>{o}.{f}</field><readable>true</readable></fieldPermissions>''' for o, f, ro in fields_for_perms)
-    tabset = ''.join(f'\n    <tabSettings><tab>{t}</tab><visibility>Visible</visibility></tabSettings>' for t in TAB_OBJECTS)
+    tabset = ''.join(f'\n    <tabSettings><tab>{t}</tab><visibility>Visible</visibility></tabSettings>' for t in ['Assemvo_360'] + TAB_OBJECTS)
+    classes = ''.join(f'\n    <classAccesses><apexClass>{c}</apexClass><enabled>true</enabled></classAccesses>' for c in ['AssemvoStaffController'])
     w(os.path.join(ROOT, 'permissionsets', 'Assemvo_Admin.permissionset-meta.xml'), f'''<PermissionSet xmlns="{NS}">
-    <applicationVisibilities><application>Assemvo</application><visible>true</visible></applicationVisibilities>
+    <applicationVisibilities><application>Assemvo</application><visible>true</visible></applicationVisibilities>{classes}
     <description>Full access to Assemvo for organizers and admins.</description>
     <hasActivationRequired>false</hasActivationRequired>
     <label>Assemvo Admin</label>{objs}{flds}{tabset}

@@ -46,6 +46,18 @@ export default class AssemvoManageBooking extends LightningElement {
     }
     get calendarLink() { return this.b ? googleCalendarLink(this.b.eventName, this.b.start, this.b.end, this.b.joinLink ? 'Join online: ' + this.b.joinLink : '', this.b.venue) : null; }
     get canChange() { return this.b && this.b.canChange; }
+    get hasQr() { return this.b && this.b.qr && this.b.qr.length > 0; }
+    get qrView() { return this.hasQr ? `0 0 ${this.b.qr.length + 8} ${this.b.qr.length + 8}` : null; }
+    get qrPath() {
+        if (!this.hasQr) return null;
+        let d = '';
+        this.b.qr.forEach((row, y) => {
+            for (let x = 0; x < row.length; x++) {
+                if (row[x] === '1') d += `M${x + 4} ${y + 4}h1v1h-1z`;
+            }
+        });
+        return d;
+    }
     get showEdit() { return this.canChange && this.hasAnySessions; }
 
     startEdit() { this.editing = true; this.info = undefined; }

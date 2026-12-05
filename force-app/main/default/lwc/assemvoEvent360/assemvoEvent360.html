@@ -1,0 +1,252 @@
+<template>
+    <div class="wrap">
+        <header class="top">
+            <div>
+                <h1>Event 360</h1>
+                <p class="muted">Every class, event and conference in one place</p>
+            </div>
+            <lightning-button variant="brand" label="New event" icon-name="utility:add" onclick={newEvent}></lightning-button>
+        </header>
+
+        <div class="cols">
+            <!-- Event list -->
+            <template lwc:if={showList}>
+                <section class={listCls}>
+                    <lightning-input type="search" label="Search events" variant="label-hidden" placeholder="Search events" value={search} onchange={handleSearch}></lightning-input>
+                    <div class="filters">
+                        <template for:each={filterButtons} for:item="f">
+                            <lightning-button key={f.label} label={f.label} variant={f.variant} onclick={handleFilter}></lightning-button>
+                        </template>
+                    </div>
+                    <template lwc:if={loadingList}><lightning-spinner size="small" alternative-text="Loading"></lightning-spinner></template>
+                    <template lwc:if={hasEvents}>
+                        <template for:each={eventCards} for:item="e">
+                            <div key={e.id} class={e.cls} data-id={e.id} onclick={handlePick} role="button" tabindex="0">
+                                <div class="row"><span class="evname">{e.name}</span><span class={e.statusCls}>{e.status}</span></div>
+                                <div class="muted small">{e.type} · {e.format} · {e.when}</div>
+                                <div class="bar"><div class="fill" style={e.fill}></div></div>
+                                <div class="row small"><span>{e.seats}</span><span class="muted">{e.extra}</span></div>
+                            </div>
+                        </template>
+                    </template>
+                    <template lwc:else><p class="muted empty">No events here. Try another filter or create one.</p></template>
+                </section>
+            </template>
+
+            <!-- 360 detail -->
+            <template lwc:if={showDetail}>
+                <section class="detail">
+                    <template lwc:if={isPhone}><lightning-button variant="base" label="All events" icon-name="utility:back" onclick={backToList}></lightning-button></template>
+                    <template lwc:if={loadingDetail}><lightning-spinner size="small" alternative-text="Loading"></lightning-spinner></template>
+                    <div class="head">
+                        <div class="title">
+                            <div class="kind">{ev.type} · {ev.format}</div>
+                            <h2>{ev.name} <span class={statusCls}>{ev.status}</span></h2>
+                            <div class="muted">{when}<template lwc:if={ev.venue}> · {ev.venue}</template></div>
+                        </div>
+                        <div class="actions">
+                            <lightning-button label="Edit" icon-name="utility:edit" onclick={editEvent}></lightning-button>
+                            <lightning-button label={publishLabel} onclick={togglePublish}></lightning-button>
+                            <lightning-button-menu alternative-text="More actions" menu-alignment="right" icon-name="utility:down" onselect={handleHeaderAction}>
+                                <template lwc:if={ev.siteUrl}><lightning-menu-item label="Open on website" value="site"></lightning-menu-item></template>
+                                <lightning-menu-item label="Invite waitlist" value="invite"></lightning-menu-item>
+                                <template lwc:if={ev.ended}><lightning-menu-item label="Send no-show follow-ups" value="noshow"></lightning-menu-item></template>
+                            </lightning-button-menu>
+                        </div>
+                    </div>
+
+                    <div class="tiles">
+                        <template for:each={tiles} for:item="t">
+                            <div key={t.key} class={t.cls}><span>{t.label}</span><b>{t.value}</b><template lwc:if={t.sub}><small>{t.sub}</small></template></div>
+                        </template>
+                    </div>
+                    <div class="attend">
+                        <div class="bar big"><div class="fill good" style={attendStyle}></div></div>
+                        <div class="small muted">{attendLabel}</div>
+                    </div>
+
+                    <lightning-tabset active-tab-value={activeTab}>
+                        <lightning-tab label="Attendees" value="attendees" onactive={handleTab}>
+                            <div class="toolbar">
+                                <lightning-input type="search" label="Search attendees" variant="label-hidden" placeholder="Name, email, code" onchange={handleAttendeeSearch}></lightning-input>
+                                <lightning-combobox label="Show" variant="label-hidden" value={attendeeFilter} options={attendeeFilterOptions} onchange={handleAttendeeFilter}></lightning-combobox>
+                                <span class="muted small">{attendeeCount} shown</span>
+                            </div>
+                            <template lwc:if={hasAttendees}>
+                                <div class="people">
+                                    <template for:each={attendees} for:item="a">
+                                        <div key={a.id} class="person">
+                                            <div class="pmain">
+                                                <b>{a.name}</b> <span class={a.statusCls}>{a.status}</span>
+                                                <template lwc:if={a.noShow}><span class="pill s-noshow">No-show</span></template>
+                                                <template lwc:if={a.noShowSent}><span class="pill s-sent">Follow-up sent</span></template>
+                                                <div class="muted small">{a.email} · {a.ticket} · {a.amountLabel} · {a.number}</div>
+                                            </div>
+                                            <div class="pact">
+                                                <template lwc:if={a.confirmed}>
+                                                    <lightning-button label={a.checkLabel} variant={a.checkVariant} data-id={a.id} onclick={toggleAttendance}></lightning-button>
+                                                </template>
+                                                <lightning-button-menu alternative-text="Attendee actions" menu-alignment="right" data-id={a.id} onselect={handleAttendeeAction}>
+                                                    <lightning-menu-item label="Show check-in QR" value="qr"></lightning-menu-item>
+                                                    <template lwc:if={a.confirmed}><lightning-menu-item label="Cancel and refund" value="cancel"></lightning-menu-item></template>
+                                                </lightning-button-menu>
+                                            </div>
+                                        </div>
+                                    </template>
+                                </div>
+                            </template>
+                            <template lwc:else><p class="muted empty">No attendees match.</p></template>
+                        </lightning-tab>
+
+                        <lightning-tab label="Check-in" value="checkin" onactive={handleTab}>
+                            <div class="checkin">
+                                <p class="muted">Point your phone's camera at the attendee's QR code: it opens this page and checks them in. Or type the code.</p>
+                                <div class="cirow">
+                                    <lightning-input label="Check-in code" variant="label-hidden" placeholder="Code, e.g. K7QM2X9PLA" value={checkInInput} onchange={handleCheckInInput} onkeyup={handleCheckInKey}></lightning-input>
+                                    <lightning-button variant="brand" label="Check in" onclick={submitCheckIn} disabled={checkingIn}></lightning-button>
+                                    <template lwc:if={canScan}><lightning-button label="Scan QR" icon-name="utility:scan" onclick={scan}></lightning-button></template>
+                                </div>
+                                <template lwc:if={checkInResult}>
+                                    <div class={resultCls}><b>{resultTitle}</b><span>{resultSub}</span></div>
+                                </template>
+                            </div>
+                        </lightning-tab>
+
+                        <lightning-tab label="Sessions" value="sessions" onactive={handleTab}>
+                            <div class="toolbar"><lightning-button label="Add session" icon-name="utility:add" onclick={addSession}></lightning-button></div>
+                            <template lwc:if={addingSession}>
+                                <div class="form">
+                                    <lightning-record-edit-form object-api-name="Assemvo_Session__c" onsuccess={handleSessionSaved} onerror={handleFormError}>
+                                        <lightning-input-field field-name="Event__c" value={selectedId} class="hidden"></lightning-input-field>
+                                        <div class="grid">
+                                            <template for:each={sessionFields} for:item="f"><lightning-input-field key={f} field-name={f}></lightning-input-field></template>
+                                        </div>
+                                        <div class="formact"><lightning-button label="Cancel" onclick={cancelSession}></lightning-button><lightning-button variant="brand" type="submit" label="Save session"></lightning-button></div>
+                                    </lightning-record-edit-form>
+                                </div>
+                            </template>
+                            <template lwc:if={hasSessions}>
+                                <template for:each={sessions} for:item="s">
+                                    <div key={s.id} class="item">
+                                        <template lwc:if={s.editing}>
+                                            <lightning-record-edit-form object-api-name="Assemvo_Session__c" record-id={s.id} onsuccess={handleSessionSaved} onerror={handleFormError}>
+                                                <div class="grid">
+                                                    <template for:each={sessionFields} for:item="f"><lightning-input-field key={f} field-name={f}></lightning-input-field></template>
+                                                </div>
+                                                <div class="formact"><lightning-button label="Cancel" onclick={cancelSession}></lightning-button><lightning-button variant="brand" type="submit" label="Save session"></lightning-button></div>
+                                            </lightning-record-edit-form>
+                                        </template>
+                                        <template lwc:else>
+                                            <div class="imain">
+                                                <b>{s.name}</b>
+                                                <template lwc:if={s.track}><span class="track" style={s.trackStyle}>{s.track}</span></template>
+                                                <div class="muted small">{s.when}<template lwc:if={s.room}> · {s.room}</template><template lwc:if={s.speakers}> · {s.speakers}</template></div>
+                                                <div class="bar"><div class="fill" style={s.fill}></div></div>
+                                                <div class="small">{s.seats}</div>
+                                            </div>
+                                            <div class="iact">
+                                                <lightning-button-icon icon-name="utility:edit" alternative-text="Edit session" data-id={s.id} onclick={editSession}></lightning-button-icon>
+                                                <lightning-button-icon icon-name="utility:delete" alternative-text="Delete session" data-id={s.id} onclick={deleteSession}></lightning-button-icon>
+                                            </div>
+                                        </template>
+                                    </div>
+                                </template>
+                            </template>
+                            <template lwc:else><p class="muted empty">No sessions. Classes and simple events don't need any; conferences do.</p></template>
+                        </lightning-tab>
+
+                        <lightning-tab label="Tickets" value="tickets" onactive={handleTab}>
+                            <div class="toolbar"><lightning-button label="Add ticket type" icon-name="utility:add" onclick={addTicket}></lightning-button></div>
+                            <template lwc:if={addingTicket}>
+                                <div class="form">
+                                    <lightning-record-edit-form object-api-name="Assemvo_Ticket_Type__c" onsuccess={handleTicketSaved} onerror={handleFormError}>
+                                        <lightning-input-field field-name="Event__c" value={selectedId} class="hidden"></lightning-input-field>
+                                        <div class="grid">
+                                            <template for:each={ticketFields} for:item="f"><lightning-input-field key={f} field-name={f}></lightning-input-field></template>
+                                        </div>
+                                        <div class="formact"><lightning-button label="Cancel" onclick={cancelTicket}></lightning-button><lightning-button variant="brand" type="submit" label="Save ticket"></lightning-button></div>
+                                    </lightning-record-edit-form>
+                                </div>
+                            </template>
+                            <template lwc:if={hasTickets}>
+                                <template for:each={tickets} for:item="t">
+                                    <div key={t.id} class="item">
+                                        <template lwc:if={t.editing}>
+                                            <lightning-record-edit-form object-api-name="Assemvo_Ticket_Type__c" record-id={t.id} onsuccess={handleTicketSaved} onerror={handleFormError}>
+                                                <div class="grid">
+                                                    <template for:each={ticketFields} for:item="f"><lightning-input-field key={f} field-name={f}></lightning-input-field></template>
+                                                </div>
+                                                <div class="formact"><lightning-button label="Cancel" onclick={cancelTicket}></lightning-button><lightning-button variant="brand" type="submit" label="Save ticket"></lightning-button></div>
+                                            </lightning-record-edit-form>
+                                        </template>
+                                        <template lwc:else>
+                                            <div class="imain"><b>{t.name}</b> <span class="muted small">{t.audience}</span><div class="small">{t.priceLabel} · {t.sold} sold · {t.activeLabel}</div></div>
+                                            <div class="iact">
+                                                <lightning-button-icon icon-name="utility:edit" alternative-text="Edit ticket" data-id={t.id} onclick={editTicket}></lightning-button-icon>
+                                                <lightning-button-icon icon-name="utility:delete" alternative-text="Delete ticket" data-id={t.id} onclick={deleteTicket}></lightning-button-icon>
+                                            </div>
+                                        </template>
+                                    </div>
+                                </template>
+                            </template>
+                            <template lwc:else><p class="muted empty">Add at least one ticket type (price 0 for free events) before publishing.</p></template>
+                        </lightning-tab>
+
+                        <lightning-tab label="Waitlist" value="waitlist" onactive={handleTab}>
+                            <div class="toolbar"><lightning-button label="Invite everyone waiting" icon-name="utility:email" onclick={handleInviteWaitlist}></lightning-button></div>
+                            <template lwc:if={hasWaitlist}>
+                                <template for:each={waitlist} for:item="w">
+                                    <div key={w.id} class="item">
+                                        <div class="imain"><b>{w.name}</b> <span class={w.statusCls}>{w.status}</span>
+                                            <div class="muted small">{w.email}<template lwc:if={w.session}> · {w.session}</template> · joined {w.joined}</div>
+                                            <template lwc:if={w.preferences}><div class="small">{w.preferences}</div></template>
+                                            <template lwc:if={w.invited}><div class="small muted">{w.invited}</div></template>
+                                        </div>
+                                    </div>
+                                </template>
+                            </template>
+                            <template lwc:else><p class="muted empty">Nobody is waiting.</p></template>
+                        </lightning-tab>
+                    </lightning-tabset>
+                </section>
+            </template>
+            <template lwc:if={noSelection}><section class="detail empty muted">Choose an event, or create a new one.</section></template>
+        </div>
+
+        <!-- New / edit event -->
+        <template lwc:if={showEventForm}>
+            <section role="dialog" aria-modal="true" class="slds-modal slds-fade-in-open slds-modal_medium">
+                <div class="slds-modal__container">
+                    <header class="slds-modal__header"><h2 class="slds-text-heading_medium">{eventFormTitle}</h2></header>
+                    <div class="slds-modal__content slds-p-around_medium">
+                        <lightning-record-edit-form object-api-name="Assemvo_Event__c" record-id={eventFormId} onsuccess={handleEventSaved} onerror={handleFormError}>
+                            <div class="grid">
+                                <template for:each={eventFields} for:item="f"><lightning-input-field key={f} field-name={f}></lightning-input-field></template>
+                            </div>
+                            <div class="formact"><lightning-button label="Cancel" onclick={closeEventForm}></lightning-button><lightning-button variant="brand" type="submit" label="Save"></lightning-button></div>
+                        </lightning-record-edit-form>
+                    </div>
+                </div>
+            </section>
+            <div class="slds-backdrop slds-backdrop_open"></div>
+        </template>
+
+        <!-- QR modal -->
+        <template lwc:if={showQr}>
+            <section role="dialog" aria-modal="true" class="slds-modal slds-fade-in-open slds-modal_small">
+                <div class="slds-modal__container">
+                    <header class="slds-modal__header"><h2 class="slds-text-heading_medium">{qrFor.name}</h2></header>
+                    <div class="slds-modal__content slds-p-around_medium qrbox">
+                        <template lwc:if={qrPath}>
+                            <svg class="qr" viewBox={qrView} xmlns="http://www.w3.org/2000/svg"><rect width="100%" height="100%" fill="#fff"></rect><path d={qrPath} fill="#000"></path></svg>
+                            <div class="code">{qrFor.code}</div>
+                        </template>
+                        <template lwc:else><p>No QR code yet (the registration is not confirmed).</p></template>
+                    </div>
+                    <footer class="slds-modal__footer"><lightning-button label="Close" onclick={closeQr}></lightning-button></footer>
+                </div>
+            </section>
+            <div class="slds-backdrop slds-backdrop_open"></div>
+        </template>
+    </div>
+</template>

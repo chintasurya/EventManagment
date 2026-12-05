@@ -37,3 +37,8 @@ h3 { font-size: 15px; margin: 18px 0 8px; }
 .muted { color: #5b6670; }
 .error { color: #b42318; font-weight: 700; }
 @media (max-width: 860px) { .cols { flex-direction: column; } .side { width: 100%; } .grid { grid-template-columns: 1fr; } }
+
+.qrbox { text-align: center; }
+.qr { width: 220px; height: 220px; display: block; margin: 6px auto; shape-rendering: crispEdges; }
+.code { font-family: monospace; font-size: 18px; letter-spacing: 3px; font-weight: 700; }
+.checked { margin-top: 8px; color: #1d6b3a; font-weight: 700; }

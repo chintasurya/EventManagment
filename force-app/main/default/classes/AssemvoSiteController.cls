@@ -132,7 +132,7 @@ public without sharing class AssemvoSiteController {
         try {
             Assemvo_Registration__c ref = AssemvoRegistrationService.findByToken(token, false);
             Assemvo_Registration__c r = [
-                SELECT Id, Name, Status__c, First_Name__c, Last_Name__c, Email__c, Amount__c, Ticket_Type__r.Name,
+                SELECT Id, Name, Status__c, First_Name__c, Last_Name__c, Email__c, Amount__c, Ticket_Type__r.Name, Check_In_Code__c, Attended__c,
                     Event__c, Event__r.Name, Event__r.Start__c, Event__r.End__c, Event__r.Venue__c, Event__r.Format__c, Event__r.Online_Join_Link__c,
                     (SELECT Session__c FROM Session_Registrations__r WHERE Status__c = 'Confirmed')
                 FROM Assemvo_Registration__c WHERE Id = :ref.Id
@@ -153,13 +153,16 @@ public without sharing class AssemvoSiteController {
                 });
             }
             Boolean confirmed = r.Status__c == AssemvoRegistrationService.CONFIRMED;
+            Boolean hasCode = confirmed && String.isNotBlank(r.Check_In_Code__c);
             return new Map<String, Object>{
                 'registrationNumber' => r.Name, 'status' => r.Status__c, 'name' => r.First_Name__c + ' ' + r.Last_Name__c,
                 'email' => r.Email__c, 'amount' => r.Amount__c, 'ticket' => r.Ticket_Type__r.Name,
                 'eventId' => r.Event__c, 'eventName' => r.Event__r.Name, 'start' => r.Event__r.Start__c, 'end' => r.Event__r.End__c,
                 'venue' => r.Event__r.Venue__c, 'format' => r.Event__r.Format__c,
                 'joinLink' => confirmed ? r.Event__r.Online_Join_Link__c : null,
-                'sessions' => sessions, 'canChange' => confirmed && (r.Event__r.Start__c == null || System.now() < r.Event__r.Start__c)
+                'sessions' => sessions, 'canChange' => confirmed && (r.Event__r.Start__c == null || System.now() < r.Event__r.Start__c),
+                'checkInCode' => hasCode ? r.Check_In_Code__c : null, 'attended' => r.Attended__c,
+                'qr' => hasCode ? AssemvoQrCode.encode(AssemvoConfig.checkInUrl(r.Check_In_Code__c)) : null
             };
         } catch (Exception e) {
             throw fail(e);

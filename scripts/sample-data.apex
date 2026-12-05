@@ -72,3 +72,24 @@ insert new List<Assemvo_Session_Speaker__c>{
     new Assemvo_Session_Speaker__c(Session__c = ss[6].Id, Speaker__c = sp[3].Id, Role__c = 'Panelist')
 };
 System.debug(LoggingLevel.ERROR, 'Sample data loaded');
+
+// A class that already happened, with attendance recorded, so Event 360 shows attended and no-shows.
+Assemvo_Event__c past = new Assemvo_Event__c(Name = 'Diabetes Self-Management Class', Type__c = 'Class', Format__c = 'In Person', Status__c = 'Published',
+    Start__c = System.now().addDays(-2), End__c = System.now().addDays(-2).addHours(2), Venue__c = 'Memorial Hermann Memorial City (sample)', Capacity__c = 15,
+    Summary__c = 'Practical tips for managing blood sugar day to day.', Waitlist_Enabled__c = true, Business_Unit__c = 'Sample', Seats_Taken__c = 6);
+insert past;
+Assemvo_Ticket_Type__c pastTicket = new Assemvo_Ticket_Type__c(Event__c = past.Id, Name = 'Free', Audience__c = 'Patient', Price__c = 0, Sort_Order__c = 1);
+insert pastTicket;
+List<String> names = new List<String>{ 'Maria Gonzalez', 'James Carter', 'Linh Tran', 'Ahmed Khan', 'Grace Okoye', 'Daniel Brooks' };
+List<Assemvo_Registration__c> pastRegs = new List<Assemvo_Registration__c>();
+for (Integer i = 0; i < names.size(); i++) {
+    String first = names[i].substringBefore(' ');
+    String last = names[i].substringAfter(' ');
+    String email = (first + '.' + last).toLowerCase() + '@example.com';
+    pastRegs.add(new Assemvo_Registration__c(Event__c = past.Id, Ticket_Type__c = pastTicket.Id, First_Name__c = first, Last_Name__c = last,
+        Email__c = email, Attendee_Type__c = 'Patient', Status__c = 'Confirmed', Amount__c = 0, Unique_Key__c = past.Id + ':' + email,
+        Confirmed_At__c = System.now().addDays(-9), Check_In_Code__c = AssemvoRegistrationService.newCheckInCode(),
+        Attended__c = i < 4, Attended_At__c = i < 4 ? past.Start__c.addMinutes(5 + i) : null));
+}
+insert pastRegs;
+System.debug(LoggingLevel.ERROR, 'Past class loaded');

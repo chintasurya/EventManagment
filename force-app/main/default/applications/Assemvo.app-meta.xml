@@ -5,18 +5,13 @@
         <shouldOverrideOrgTheme>false</shouldOverrideOrgTheme>
     </brand>
     <description>Assemvo: event, class and conference management.</description>
+    <formFactors>Small</formFactors>
     <formFactors>Large</formFactors>
     <isNavAutoTempTabsDisabled>false</isNavAutoTempTabsDisabled>
     <isNavPersonalizationDisabled>false</isNavPersonalizationDisabled>
     <label>Assemvo</label>
     <navType>Standard</navType>
-    <tabs>standard-home</tabs>
-    <tabs>Assemvo_Event__c</tabs>
-    <tabs>Assemvo_Session__c</tabs>
-    <tabs>Assemvo_Speaker__c</tabs>
-    <tabs>Assemvo_Registration__c</tabs>
-    <tabs>Assemvo_Waitlist_Entry__c</tabs>
-    <tabs>Assemvo_Payment__c</tabs>
+    <tabs>Assemvo_360</tabs>
     <tabs>standard-report</tabs>
     <tabs>standard-Dashboard</tabs>
     <uiType>Lightning</uiType>
