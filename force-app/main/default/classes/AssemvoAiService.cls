@@ -270,7 +270,8 @@ public with sharing class AssemvoAiService {
         }
 
         for (Assemvo_Event__c e : upcoming) {
-            Integer reg = n(registered, e.Id);
+            // Seats taken also covers bookings made outside Assemvo (imported or entered by staff).
+            Integer reg = Math.max(n(registered, e.Id), e.Seats_Taken__c == null ? 0 : e.Seats_Taken__c.intValue());
             Integer wl = n(waiting, e.Id);
             Integer days = today.daysBetween(e.Start__c.date());
             Decimal cap = e.Capacity__c;

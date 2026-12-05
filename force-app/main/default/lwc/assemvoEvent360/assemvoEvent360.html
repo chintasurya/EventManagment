@@ -88,6 +88,11 @@
             </section>
         </template>
 
+        <!-- AI Studio -->
+        <template lwc:if={isAi}>
+            <c-assemvo-ai-studio onopenevent={openEventById} onchanged={handleAiChanged}></c-assemvo-ai-studio>
+        </template>
+
         <!-- Meeting provider settings -->
         <template lwc:if={isSettings}>
             <section class="settings">
@@ -131,6 +136,7 @@
                     </div>
                     <template lwc:if={lastTest}><p class={lastTestCls}>Last test: {lastTest}</p></template>
                 </template>
+                <c-assemvo-integration-settings></c-assemvo-integration-settings>
             </section>
         </template>
 

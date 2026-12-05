@@ -60,7 +60,7 @@ public with sharing class AssemvoHealthCalendar {
                 'Understanding Your Health Coverage: Community Info Session', 'Event', 'Hybrid', 17, 2, 60, 0,
                 'Plain-language help with plans, costs and enrollment, with benefits navigators on hand.',
                 'How your plan works|Lowering out-of-pocket costs|Ask a benefits navigator', '#0b7fa3'),
-            o('cervical-month', 'Cervical Health Awareness Month', 1, 22, 'month', 'cervical,hpv,women,screening,pap',
+            o('cervical-month', 'Cervical Health Awareness Month', 1, 22, 'month', 'cervical,hpv,pap smear',
                 'HPV and Cervical Screening: Ask the Experts', 'Class', 'Online', 18, 1, 100, 0,
                 'What screening is right for you, the HPV vaccine, and what results mean.', 'Screening guidelines|HPV vaccine facts|Live Q&A', '#c8005a'),
             rule(o('wear-red', 'American Heart Month: National Wear Red Day', 2, null, 'day', 'heart,cardiac,cardio,cpr,blood pressure,cholesterol',

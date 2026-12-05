@@ -4,5 +4,5 @@
     <protected>false</protected>
     <values><field>Hold_Minutes__c</field><value xsi:type="xsd:double">10</value></values>
     <values><field>Sender_Name__c</field><value xsi:type="xsd:string">Assemvo Events</value></values>
-    <values><field>Site_URL__c</field><value xsi:type="xsd:string">https://orgfarm-0054ddc238-dev-ed.develop.my.site.com/eventsvforcesite/</value></values>
+    <values><field>Site_URL__c</field><value xsi:type="xsd:string">https://orgfarm-0054ddc238-dev-ed.develop.my.site.com/events/</value></values>
 </CustomMetadata>

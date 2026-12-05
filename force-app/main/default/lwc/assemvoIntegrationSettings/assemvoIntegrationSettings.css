@@ -1,0 +1,19 @@
+:host { display: block; }
+.block { border-top: 1px solid #e1e5e9; padding-top: 14px; margin-top: 18px; max-width: 860px; }
+.bh { display: flex; align-items: center; gap: 10px; }
+h3 { font-size: 16px; font-weight: 700; margin: 0; }
+.muted { color: #5b6670; margin: 6px 0 8px; }
+.sgrid { display: grid; grid-template-columns: 1fr 1fr; gap: 4px 16px; align-items: end; }
+.hint { background: #f7f5fc; border: 1px solid #e3ddf5; border-radius: 8px; padding: 8px 12px; margin-top: 10px; font-size: 13px; color: #3e3e3c; }
+.url { display: flex; align-items: center; gap: 6px; margin-top: 4px; }
+code { background: #fff; border: 1px solid #e1e5e9; border-radius: 6px; padding: 3px 8px; font-size: 12px; word-break: break-all; }
+.formact { display: flex; gap: 8px; margin-top: 12px; }
+.mode { font-size: 11px; font-weight: 700; padding: 2px 9px; border-radius: 10px; }
+.mode.off { background: #eef0f3; color: #3e3e3c; }
+.mode.test { background: #efeeff; color: #4b44c9; }
+.mode.live { background: #e3f6ea; color: #1d6b3a; }
+.mode.ai { background: #fde6ef; color: #b0004f; }
+.testres { margin-top: 8px; font-size: 13px; padding: 6px 10px; border-radius: 6px; }
+.testres.ok { background: #e3f6ea; color: #1d4f2f; }
+.testres.bad { background: #fdecea; color: #8c1d18; }
+@media (max-width: 700px) { .sgrid { grid-template-columns: 1fr; } }

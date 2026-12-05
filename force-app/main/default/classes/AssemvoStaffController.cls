@@ -437,15 +437,17 @@ public with sharing class AssemvoStaffController {
     public static Map<String, Object> getPaymentSettings() {
         try {
             Assemvo_Integration_Config__c c = AssemvoIntegrations.config(AssemvoIntegrations.PAYMENT);
+            String webhookUrl = AssemvoConfig.webhookUrl(AssemvoStripeGateway.NAME);
             if (c == null) {
-                return new Map<String, Object>{ 'provider' => 'Test gateway', 'active' => false, 'currency' => 'usd' };
+                return new Map<String, Object>{ 'provider' => 'Test gateway', 'active' => false, 'currency' => 'usd', 'testMode' => true,
+                    'hasWebhookSecret' => false, 'webhookUrl' => webhookUrl };
             }
             return new Map<String, Object>{
                 'provider' => c.Provider__c, 'active' => c.Active__c, 'currency' => String.isBlank(c.Currency__c) ? 'usd' : c.Currency__c,
                 'publishableKey' => c.Public_Key__c, 'keyHint' => AssemvoIntegrations.keyHint(c.Secret_Key__c),
                 'hasWebhookSecret' => String.isNotBlank(c.Webhook_Secret__c),
                 'testMode' => c.Secret_Key__c == null || c.Secret_Key__c.contains('_test_'),
-                'webhookUrl' => AssemvoConfig.siteUrl().removeEnd('/') + '/services/apexrest/assemvo/webhook/Stripe',
+                'webhookUrl' => webhookUrl,
                 'lastTestResult' => c.Last_Test_Result__c, 'lastTested' => c.Last_Tested__c
             };
         } catch (Exception e) {

@@ -1,0 +1,45 @@
+<template>
+    <template lwc:if={ready}>
+        <section class="block">
+            <div class="bh">
+                <h3>Payments: Stripe</h3>
+                <span class={payMode.cls}>{payMode.label}</span>
+            </div>
+            <p class="muted">Attendees pay on Stripe Checkout, Stripe's hosted page, so card details never touch Salesforce. Assemvo confirms a booking only after it has checked the payment with Stripe. Cancellations refund through Stripe automatically. {payStatus}</p>
+            <div class="sgrid">
+                <lightning-input type="password" label="Secret key" placeholder={payKeyPlaceholder} data-field="secretKey" onchange={handlePay} field-level-help="Stripe Dashboard > Developers > API keys. Use the sk_test_ key while testing."></lightning-input>
+                <lightning-input label="Currency" value={payDraft.currency} data-field="currency" onchange={handlePay} max-length="3"></lightning-input>
+                <lightning-input type="password" label="Webhook signing secret (optional)" placeholder={hookPlaceholder} data-field="webhookSecret" onchange={handlePay} field-level-help="Lets Stripe confirm payments even if the attendee closes the browser before returning."></lightning-input>
+                <lightning-input type="toggle" label="Use Stripe for paid tickets" checked={payDraft.active} data-field="active" onchange={handlePay} message-toggle-active="On" message-toggle-inactive="Off"></lightning-input>
+            </div>
+            <div class="hint">
+                <b>Webhook endpoint</b> (Stripe Dashboard > Developers > Webhooks, events: checkout.session.completed, checkout.session.expired):
+                <div class="url"><code>{pay.webhookUrl}</code><lightning-button-icon icon-name="utility:copy" variant="bare" alternative-text="Copy" onclick={copyWebhook}></lightning-button-icon></div>
+            </div>
+            <div class="formact">
+                <lightning-button variant="brand" label="Save" onclick={savePay} disabled={busy}></lightning-button>
+                <lightning-button label="Test connection" onclick={testPay} disabled={busy}></lightning-button>
+            </div>
+            <template lwc:if={payTest}><p class={payTestCls}>{payTest}</p></template>
+        </section>
+
+        <section class="block">
+            <div class="bh">
+                <h3>AI: Claude (optional)</h3>
+                <span class="mode ai">AI Studio</span>
+            </div>
+            <p class="muted">AI Studio's suggestions, demand radar and topic scores work without a key. Add a Claude API key to have Claude write event pages, promotional emails and social posts. Only event details are sent; no attendee data.</p>
+            <div class="sgrid">
+                <lightning-input type="password" label="Claude API key" placeholder={aiKeyPlaceholder} data-field="apiKey" onchange={handleAi} field-level-help="Create a key in the Claude Console (platform.claude.com) under API keys."></lightning-input>
+                <lightning-input label="Model" value={aiDraft.model} data-field="model" onchange={handleAi}></lightning-input>
+                <lightning-input type="toggle" label="Use Claude for copywriting" checked={aiDraft.active} data-field="active" onchange={handleAi} message-toggle-active="On" message-toggle-inactive="Off"></lightning-input>
+            </div>
+            <div class="formact">
+                <lightning-button variant="brand" label="Save" onclick={saveAi} disabled={busy}></lightning-button>
+                <lightning-button label="Test connection" onclick={testAi} disabled={busy}></lightning-button>
+            </div>
+            <template lwc:if={aiTest}><p class={aiTestCls}>{aiTest}</p></template>
+        </section>
+    </template>
+    <template lwc:else><lightning-spinner size="small" alternative-text="Loading"></lightning-spinner></template>
+</template>

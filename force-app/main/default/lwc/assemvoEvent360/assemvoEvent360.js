@@ -64,7 +64,7 @@ export default class AssemvoEvent360 extends LightningElement {
     ticketFields = TICKET_FIELDS;
     isPhone = FORM_FACTOR === 'Small';
     scanner;
-    view = 'dashboard'; // 'dashboard' | 'events' | 'settings'
+    view = 'dashboard'; // 'dashboard' | 'events' | 'ai' | 'settings'
     dash;
     loadingDash = false;
     rescheduleOpen = false;
@@ -153,11 +153,13 @@ export default class AssemvoEvent360 extends LightningElement {
     get isDashboard() { return this.view === 'dashboard'; }
     get isEvents() { return this.view === 'events'; }
     get isSettings() { return this.view === 'settings'; }
+    get isAi() { return this.view === 'ai'; }
     get viewButtons() {
         return [
             { value: 'dashboard', label: 'Dashboard', icon: 'utility:chart' },
             { value: 'events', label: 'Events', icon: 'utility:event' },
-            { value: 'settings', label: 'Meeting settings', icon: 'utility:settings' }
+            { value: 'ai', label: 'AI Studio', icon: 'utility:einstein' },
+            { value: 'settings', label: 'Settings', icon: 'utility:settings' }
         ].map((v) => ({ ...v, variant: v.value === this.view ? 'brand' : 'neutral' }));
     }
 
@@ -166,6 +168,20 @@ export default class AssemvoEvent360 extends LightningElement {
         if (this.view === 'settings' && !this.settings) this.loadSettings();
         if (this.view === 'dashboard') this.loadDashboard();
         if (this.view === 'events' && !this.selectedId && this.events.length && !this.isPhone) this.selectEvent(this.events[0].id);
+    }
+
+    openEventById(e) {
+        const id = e.detail && e.detail.id;
+        if (!id) return;
+        this.view = 'events';
+        this.filter = 'All';
+        this.loadEvents();
+        this.selectEvent(id);
+    }
+
+    handleAiChanged() {
+        this.loadEvents();
+        this.loadDashboard();
     }
 
     openEventFromChart(e) {

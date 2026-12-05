@@ -233,6 +233,11 @@ private class AssemvoStripeTests {
         Assert.areEqual('sk_test_...1234', s.get('keyHint'));
         Assert.isFalse(JSON.serialize(s).contains('abcdefghijklmnop'), 'Secret must not leave the server');
         Assert.isTrue((Boolean) s.get('hasWebhookSecret'));
+        String hook = (String) s.get('webhookUrl');
+        if (String.isNotBlank(AssemvoConfig.siteUrl())) {
+            Assert.isTrue(hook.endsWith('/services/apexrest/assemvo/webhook/Stripe'), hook);
+            Assert.isTrue(new Url(hook).getPath().startsWith('/') && !hook.contains('//services'), hook);
+        }
         try {
             AssemvoStaffController.savePaymentSettings('{"secretKey":"pk_test_nope","active":true}');
             Assert.fail('Expected validation error');

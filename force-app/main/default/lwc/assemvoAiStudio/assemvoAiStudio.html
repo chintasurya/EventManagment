@@ -1,0 +1,166 @@
+<template>
+    <div class="studio">
+        <template lwc:if={loading}><lightning-spinner size="small" alternative-text="Loading"></lightning-spinner></template>
+
+        <!-- Briefing -->
+        <section class="hero">
+            <div class="herohead">
+                <div>
+                    <div class="eyebrow"><lightning-icon icon-name="utility:einstein" size="x-small" class="spark"></lightning-icon> ASSEMVO AI STUDIO</div>
+                    <h2>Today's briefing</h2>
+                </div>
+                <lightning-button-icon icon-name="utility:refresh" alternative-text="Refresh" variant="border-inverse" onclick={load}></lightning-button-icon>
+            </div>
+            <ul class="brief">
+                <template for:each={briefing} for:item="b"><li key={b.key}>{b.text}</li></template>
+            </ul>
+            <div class="engine">{engine} · updated {updated}</div>
+        </section>
+
+        <!-- Demand radar -->
+        <section class="sec">
+            <div class="sechead">
+                <h3>Demand radar <span class="count">{signalCount}</span></h3>
+                <span class="muted small">Sold-out events, full sessions, fast sellers, low fill and expected no-shows, from live bookings.</span>
+            </div>
+            <template lwc:if={hasSignals}>
+                <div class="signals">
+                    <template for:each={signals} for:item="s">
+                        <div key={s.id} class="signal" style={s.style}>
+                            <div class="sigtop">
+                                <span class="kind" style={s.badge}><lightning-icon icon-name={s.icon} size="xx-small" variant="inverse"></lightning-icon>{s.kindLabel}</span>
+                                <a class="evlink" data-event={s.eventId} onclick={openEvent}>{s.eventName}</a>
+                                <span class="muted small">{s.when}</span>
+                            </div>
+                            <b class="headline">{s.headline}</b>
+                            <p class="detail">{s.detail}</p>
+                            <div class="chips">
+                                <template for:each={s.chips} for:item="c"><span key={c.key} class="chip">{c.text}</span></template>
+                            </div>
+                            <template lwc:if={s.action}>
+                                <div class="sigact">
+                                    <lightning-button variant="brand" label={s.actionLabel} data-id={s.id} onclick={signalAction} disabled={s.busy}></lightning-button>
+                                </div>
+                            </template>
+                        </div>
+                    </template>
+                </div>
+            </template>
+            <template lwc:else><p class="muted empty">Nothing needs attention right now.</p></template>
+        </section>
+
+        <!-- Health calendar -->
+        <section class="sec">
+            <div class="sechead">
+                <h3>Health awareness calendar</h3>
+                <span class="muted small">Event ideas for upcoming awareness days, sized from how similar events filled.</span>
+                <div class="filters">
+                    <template for:each={calFilters} for:item="f">
+                        <lightning-button key={f.value} label={f.label} variant={f.variant} data-value={f.value} onclick={setCalFilter}></lightning-button>
+                    </template>
+                </div>
+            </div>
+            <template lwc:if={hasSuggestions}>
+                <div class="cards">
+                    <template for:each={suggestions} for:item="c">
+                        <article key={c.key} class="idea">
+                            <div class="strip" style={c.strip}></div>
+                            <div class="ideabody">
+                                <div class="obs"><span>{c.observance}</span><span class="days">{c.days}</span></div>
+                                <div class="muted small">{c.dateLabel} · <span class={c.timingCls}>{c.timing}</span></div>
+                                <h4>{c.title}</h4>
+                                <div class="facts">{c.type} · {c.format} · {c.capacity} seats · {c.priceLabel}</div>
+                                <template lwc:if={c.sessionList}><div class="muted small sess">{c.sessionList}</div></template>
+                                <div class="score"><span>Match</span><div class="sbar"><div class="sfill" style={c.scoreStyle}></div></div><b>{c.score}</b></div>
+                                <ul class="reasons">
+                                    <template for:each={c.reasonList} for:item="r"><li key={r.key}>{r.text}</li></template>
+                                </ul>
+                                <template lwc:if={c.planned}>
+                                    <div class="planned">Planned: <a data-event={c.planned.id} onclick={openEvent}>{c.planned.name}</a></div>
+                                </template>
+                                <div class="ideaact">
+                                    <lightning-button variant="brand" label="Create draft" icon-name="utility:add" data-key={c.key} onclick={createDraft} disabled={c.busy}></lightning-button>
+                                    <lightning-button label="Write copy" icon-name="utility:edit" data-key={c.key} onclick={suggestionCopy}></lightning-button>
+                                </div>
+                            </div>
+                        </article>
+                    </template>
+                </div>
+            </template>
+            <template lwc:else><p class="muted empty">No suggestions for this filter.</p></template>
+        </section>
+
+        <!-- Topic interest -->
+        <section class="sec">
+            <div class="sechead">
+                <h3>Topic interest</h3>
+                <span class="muted small">Ranked by how full events get, waitlist length and attendance.</span>
+            </div>
+            <template lwc:if={hasTopics}>
+                <div class="topics">
+                    <template for:each={topics} for:item="t">
+                        <div key={t.key} class="topic">
+                            <span class="tname">{t.rank}. {t.topic}</span>
+                            <div class="tbar"><div class="tfill" style={t.bar}></div></div>
+                            <b class="tscore">{t.score}</b>
+                            <span class="muted small tdetail">{t.detail}</span>
+                        </div>
+                    </template>
+                </div>
+            </template>
+            <template lwc:else><p class="muted empty">Topics appear once events have bookings.</p></template>
+        </section>
+
+        <!-- Confirm modal -->
+        <template lwc:if={confirm}>
+            <section role="dialog" class="slds-modal slds-fade-in-open" aria-modal="true">
+                <div class="slds-modal__container">
+                    <div class="slds-modal__header"><h2 class="slds-text-heading_medium">{confirm.title}</h2></div>
+                    <div class="slds-modal__content slds-p-around_medium">
+                        <p>{confirm.text}</p>
+                        <lightning-input type="checkbox" class="slds-m-top_small" label="Invite the waitlist first (they get an email before anyone else can book)" checked={confirm.invite} onchange={toggleInvite}></lightning-input>
+                    </div>
+                    <div class="slds-modal__footer">
+                        <lightning-button label="Cancel" onclick={closeConfirm}></lightning-button>
+                        <lightning-button variant="brand" label="Go" class="slds-m-left_x-small" onclick={runConfirm}></lightning-button>
+                    </div>
+                </div>
+            </section>
+            <div class="slds-backdrop slds-backdrop_open"></div>
+        </template>
+
+        <!-- Copywriter modal -->
+        <template lwc:if={copy}>
+            <section role="dialog" class="slds-modal slds-fade-in-open slds-modal_medium" aria-modal="true">
+                <div class="slds-modal__container">
+                    <div class="slds-modal__header">
+                        <h2 class="slds-text-heading_medium">AI copywriter</h2>
+                        <p class="muted small">{copy.title}</p>
+                    </div>
+                    <div class="slds-modal__content slds-p-around_medium copybody">
+                        <div class="tone">
+                            <lightning-combobox label="Tone" value={copy.tone} options={tones} onchange={setTone}></lightning-combobox>
+                            <lightning-button label="Regenerate" icon-name="utility:refresh" onclick={generate} disabled={copy.loading}></lightning-button>
+                        </div>
+                        <template lwc:if={copy.loading}><div class="writing"><lightning-spinner size="small" alternative-text="Writing"></lightning-spinner><span class="muted">Writing…</span></div></template>
+                        <template lwc:if={copy.error}><p class="err">{copy.error}</p></template>
+                        <template lwc:if={copy.result}>
+                            <div class="src">{copySource}</div>
+                            <div class="field"><label>Headline</label><p class="big">{copy.result.headline}</p></div>
+                            <div class="field"><label>Summary</label><p>{copy.result.summary}</p></div>
+                            <div class="field"><label>Event page description <a data-field="description" onclick={copyText}>Copy</a></label><p class="pre">{copy.result.description}</p></div>
+                            <div class="field"><label>Email subject</label><p>{copy.result.emailSubject}</p></div>
+                            <div class="field"><label>Email body <a data-field="emailBody" onclick={copyText}>Copy</a></label><p class="pre">{copy.result.emailBody}</p></div>
+                            <div class="field"><label>Social post <a data-field="socialPost" onclick={copyText}>Copy</a></label><p>{copy.result.socialPost}</p></div>
+                        </template>
+                    </div>
+                    <div class="slds-modal__footer">
+                        <lightning-button label="Close" onclick={closeCopy}></lightning-button>
+                        <template lwc:if={copy.result}><lightning-button variant="brand" class="slds-m-left_x-small" label={copySaveLabel} onclick={saveCopy}></lightning-button></template>
+                    </div>
+                </div>
+            </section>
+            <div class="slds-backdrop slds-backdrop_open"></div>
+        </template>
+    </div>
+</template>

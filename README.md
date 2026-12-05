@@ -41,17 +41,35 @@ Source is a Salesforce DX project (`sfdx-project.json`, `force-app/`).
 | Meeting providers | Plug and play: `AssemvoMeetingProvider` with Zoom (Server-to-Server OAuth), Microsoft Teams (Graph) and Google Meet (service account) adapters. Keys are entered in Event 360 > Meeting settings and stored in `Assemvo_Meeting_Config__c` (private, secret encrypted, never sent back to the browser). Publishing a virtual or hybrid event creates the meeting link, which goes into confirmation emails. Adapters are tested with mocks; they need real keys to work live |
 | QR check-in | Each confirmed registration gets a check-in code. Confirmation email carries the QR (inline table plus PNG); the booking page shows it. The QR opens Event 360 with `c__checkin=CODE` and checks the attendee in (staff must be signed in). `AssemvoQrCode` is a pure-Apex QR encoder (byte mode, level L, versions 1 to 6), verified with OpenCV |
 | No-show follow-ups | `AssemvoNoShowJob` (daily 7:00) emails confirmed registrants who did not attend, 2+ hours after the event ends; staff can also send from Event 360. Nobody is emailed twice |
-| Tests | `AssemvoTests` (11) and `AssemvoStaffTests` (8): booking flows, duplicates, clashes, declines, refunds, waitlist, webhook, QR encoding and PNG, check-in, attendance, no-shows |
+| Stripe (test mode) | `AssemvoStripeGateway`: hosted Stripe Checkout Sessions, webhook signature check (HMAC-SHA256, 5-minute replay window), return-page confirmation as a backup to the webhook, cancel and expire, refunds through `/v1/refunds`. Seats are held while the payer is on Stripe; abandoned holds are released. Keys go in Event 360 > Settings > Payments (stored encrypted in `Assemvo_Integration_Config__c`, only a hint such as `sk_test_...1234` is ever shown). When Stripe is switched on it becomes the gateway for paid tickets; switched off, the built-in test gateway is used |
+| AI Studio | Event 360 > AI Studio. **Briefing** of what needs attention. **Demand radar**: sold out (one-click repeat date that moves the waitlist across and invites it), selling fast (projected sell-out), full sessions (one-click overflow room), low fill (lookalike audience to promote to), no-show risk. **Health calendar**: about 23 observances (World Health Day, World Cancer Day, Heart Month, Breast Cancer Awareness Month and more) turned into ready-to-create event ideas, scored on past demand for the topic and lead time, skipped when something is already planned. **Topic interest** from registrations and waitlists. **Copywriter**: titles, summaries and email copy, from templates or from Claude. All rules run in Apex with no external service |
+| Claude (optional) | Add an Anthropic API key in Event 360 > Settings > AI to have Claude write event copy (Messages API with structured JSON output, model `claude-opus-5-5` by default). Without a key AI Studio keeps working on its built-in templates |
+| Tests | `AssemvoTests`, `AssemvoStaffTests`, `AssemvoLifecycleTests`, `AssemvoStripeTests`, `AssemvoAiTests` (52 in total, external APIs mocked) |
 
 ### Deploy to another org
 
 ```bash
-sf project deploy start -d force-app --test-level RunSpecifiedTests --tests AssemvoTests --tests AssemvoStaffTests --tests AssemvoLifecycleTests
+sf project deploy start -d force-app --test-level RunSpecifiedTests --tests AssemvoTests --tests AssemvoStaffTests \
+  --tests AssemvoLifecycleTests --tests AssemvoStripeTests --tests AssemvoAiTests
 sf org assign permset -n Assemvo_Admin
 # assign Assemvo_Guest to the site's guest user, publish the site, then:
 sf apex run -f scripts/sample-data.apex
 sf apex run -f scripts/sample-data-lifecycle.apex
+sf apex run -f scripts/sample-data-ai.apex   # AI Studio demo: sold-out, selling-fast and low-fill events, past attendance
 ```
+
+### Connect Stripe (test mode)
+
+1. In the Stripe dashboard (test mode), copy the secret key (`sk_test_...`, or a restricted `rk_test_...` key with Checkout Sessions, Payment Intents and Refunds write access).
+2. Event 360 > Settings > Payments: paste the key, choose the currency, switch Stripe on, save, then **Test connection**.
+3. Stripe dashboard > Developers > Webhooks: add the endpoint shown in Settings (it ends in `/services/apexrest/assemvo/webhook/Stripe`) for `checkout.session.completed`, `checkout.session.async_payment_succeeded`, `checkout.session.async_payment_failed` and `checkout.session.expired`. Paste its signing secret (`whsec_...`) back into Settings.
+4. Book a paid ticket on the public site and pay with card `4242 4242 4242 4242`, any future date, any CVC.
+
+Keys are never pasted into chat or committed; they live only in the org's encrypted fields.
+
+`Assemvo_Setting.Default` holds the public site address (`/events/` on this org). Page links in
+emails use it as is; the webhook address is derived from it, because on an LWR site Apex REST is
+served from the `<prefix>vforcesite` path.
 
 Notes: `Assemvo_Payment_Gateway.Test_Gateway` holds a signing secret for the test gateway only; real
 gateways keep keys in Named Credentials. Pause the `Assemvo hold release` scheduled jobs before
