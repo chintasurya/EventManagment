@@ -25,12 +25,41 @@ public without sharing class AssemvoNotificationService {
     }
 
     public static void sendCancellation(Id regId, String returnUrl) {
+        sendCancellation(regId, returnUrl, null);
+    }
+
+    /** eventCancelledReason is set when staff cancelled the whole event. */
+    public static void sendCancellation(Id regId, String returnUrl, String eventCancelledReason) {
         Assemvo_Registration__c r = loadRegistration(regId);
         Boolean refunded = r.Amount__c != null && r.Amount__c > 0;
-        String body = header('Your registration is cancelled') +
-            '<p>Hi ' + esc(r.First_Name__c) + ',</p><p>Your registration ' + esc(r.Name) + ' for <b>' + esc(r.Event__r.Name) + '</b> has been cancelled.</p>' +
-            (refunded ? '<p>A refund of ' + money(r.Amount__c) + ' has been issued to your original payment method.</p>' : '') + footer();
-        send(r.Email__c, 'Cancelled: ' + r.Event__r.Name + ' (' + r.Name + ')', body, new List<Messaging.EmailFileAttachment>());
+        String body = eventCancelledReason != null
+            ? header('This event has been cancelled') +
+                '<p>Hi ' + esc(r.First_Name__c) + ',</p><p>We\'re sorry: <b>' + esc(r.Event__r.Name) + '</b> has been cancelled.</p>' +
+                '<p>' + esc(eventCancelledReason) + '</p><p>Your registration ' + esc(r.Name) + ' is cancelled' +
+                (refunded ? ' and ' + money(r.Amount__c) + ' has been refunded to your original payment method.' : '.') +
+                '</p><p>We\'ll let you know when a new date is announced.</p>' + footer()
+            : header('Your registration is cancelled') +
+                '<p>Hi ' + esc(r.First_Name__c) + ',</p><p>Your registration ' + esc(r.Name) + ' for <b>' + esc(r.Event__r.Name) + '</b> has been cancelled.</p>' +
+                (refunded ? '<p>A refund of ' + money(r.Amount__c) + ' has been issued to your original payment method.</p>' : '') + footer();
+        send(r.Email__c, (eventCancelledReason != null ? 'Event cancelled: ' : 'Cancelled: ') + r.Event__r.Name + ' (' + r.Name + ')', body, new List<Messaging.EmailFileAttachment>());
+    }
+
+    /** New date and time for an event: an updated calendar invite for every confirmed registrant. */
+    public static void sendRescheduled(Set<Id> regIds, Datetime oldStart) {
+        batching = true;
+        for (Id regId : regIds) {
+            Assemvo_Registration__c r = loadRegistration(regId);
+            String body = header('New date for your event') +
+                '<p>Hi ' + esc(r.First_Name__c) + ',</p><p><b>' + esc(r.Event__r.Name) + '</b> has moved' +
+                (oldStart != null ? ' from ' + esc(fmt(oldStart)) : '') + '.</p>' + details(r) + sessionList(r) +
+                '<p>Your registration is still confirmed and your check-in QR code stays the same. An updated calendar invite is attached.</p>' +
+                '<p>If the new time doesn\'t work for you, use the link in your confirmation email to cancel.</p>' + footer();
+            send(r.Email__c, 'New date: ' + r.Event__r.Name, body, new List<Messaging.EmailFileAttachment>{ calendar(r) });
+            if (queued.size() >= 90 || Limits.getQueries() > Limits.getLimitQueries() - 5) {
+                break;
+            }
+        }
+        flush();
     }
 
     public static void sendUpdate(Id regId, String returnUrl) {

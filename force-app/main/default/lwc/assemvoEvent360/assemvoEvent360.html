@@ -1,25 +1,151 @@
 <template>
     <div class="wrap">
         <header class="top">
-            <p class="muted">Every class, event and conference in one place</p>
+            <div class="views">
+                <template for:each={viewButtons} for:item="v">
+                    <lightning-button key={v.value} label={v.label} icon-name={v.icon} variant={v.variant} data-value={v.value} onclick={switchView}></lightning-button>
+                </template>
+            </div>
             <lightning-button variant="brand" label="New event" icon-name="utility:add" onclick={newEvent}></lightning-button>
         </header>
 
+        <!-- Dashboard -->
+        <template lwc:if={isDashboard}>
+            <section class="dash">
+                <template lwc:if={loadingDash}><lightning-spinner size="small" alternative-text="Loading"></lightning-spinner></template>
+                <div class="ptiles">
+                    <template for:each={phaseTiles} for:item="t">
+                        <div key={t.key} class="ptile" style={t.style}><span><i class="dot" style={t.dot}></i>{t.label}</span><b>{t.value}</b></div>
+                    </template>
+                </div>
+                <div class="ptiles four">
+                    <template for:each={dashTotals} for:item="t">
+                        <div key={t.key} class="ptile plain"><span>{t.label}</span><b>{t.value}</b></div>
+                    </template>
+                </div>
+                <div class="charts">
+                    <div class="card wide">
+                        <h3>Registrations, last 30 days</h3>
+                        <template lwc:if={hasRegData}>
+                            <svg viewBox={regChart.view} class="chart" role="img" aria-label="Registrations per day">
+                                <template for:each={regChart.ticks} for:item="t">
+                                    <g key={t.key}><line x1="28" x2={regChart.x2} y1={t.y} y2={t.y} class="grid"></line><text x="22" y={t.ty} class="axis" text-anchor="end">{t.v}</text></g>
+                                </template>
+                                <template for:each={regChart.bars} for:item="b">
+                                    <g key={b.key}>
+                                        <rect x={b.x} y={b.y} width={b.w} height={b.h} rx="2" class="barfill"><title>{b.title}</title></rect>
+                                        <template lwc:if={b.label}><text x={b.lx} y={b.ly} class="axis" text-anchor="middle">{b.label}</text></template>
+                                    </g>
+                                </template>
+                            </svg>
+                        </template>
+                        <template lwc:else><p class="muted empty">No registrations in the last 30 days.</p></template>
+                    </div>
+                    <div class="card">
+                        <h3>Events by status</h3>
+                        <div class="donutwrap">
+                            <svg viewBox="0 0 160 160" class="donut" role="img" aria-label="Events by status">
+                                <circle cx="80" cy="80" r="60" fill="none" stroke="#eef0f3" stroke-width="22"></circle>
+                                <template for:each={donut.segments} for:item="g">
+                                    <circle key={g.key} cx="80" cy="80" r="60" fill="none" stroke={g.color} stroke-width="22" stroke-dasharray={g.dash} stroke-dashoffset={g.offset} transform="rotate(-90 80 80)"><title>{g.label}</title></circle>
+                                </template>
+                                <text x="80" y="78" text-anchor="middle" class="donutnum">{donut.total}</text>
+                                <text x="80" y="96" text-anchor="middle" class="axis">events</text>
+                            </svg>
+                            <div class="legend">
+                                <template for:each={phaseTiles} for:item="t">
+                                    <div key={t.key}><i class="dot" style={t.dot}></i>{t.label} <b>{t.value}</b></div>
+                                </template>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="card">
+                        <h3>Attendance at recent events</h3>
+                        <div class="legend inline"><span><i class="dot reg"></i>Registered</span><span><i class="dot att"></i>Attended</span></div>
+                        <template lwc:if={hasAttendanceRows}>
+                            <template for:each={attendanceRows} for:item="r">
+                                <div key={r.id} class="hrow" data-id={r.id} onclick={openEventFromChart} role="button" tabindex="0">
+                                    <div class="hlabel"><b>{r.name}</b><span class="muted small">{r.when} · {r.attended} of {r.registered} attended ({r.rate})</span></div>
+                                    <div class="hbars"><div class="hbar reg" style={r.regStyle}></div><div class="hbar att" style={r.attStyle}></div></div>
+                                </div>
+                            </template>
+                        </template>
+                        <template lwc:else><p class="muted empty">No completed events yet.</p></template>
+                    </div>
+                    <div class="card">
+                        <h3>Upcoming events: seats filled</h3>
+                        <template lwc:if={hasFillRows}>
+                            <template for:each={fillRows} for:item="f">
+                                <div key={f.id} class="hrow" data-id={f.id} onclick={openEventFromChart} role="button" tabindex="0">
+                                    <div class="hlabel"><b>{f.name}</b><span class="muted small">{f.when} · {f.seats} · {f.pct} <template lwc:if={f.wl}>· {f.wl}</template></span></div>
+                                    <div class="hbars"><div class="hbar fillwrap"><div class="hbar fillbar" style={f.barStyle}></div></div></div>
+                                </div>
+                            </template>
+                        </template>
+                        <template lwc:else><p class="muted empty">No upcoming events.</p></template>
+                    </div>
+                </div>
+            </section>
+        </template>
+
+        <!-- Meeting provider settings -->
+        <template lwc:if={isSettings}>
+            <section class="settings">
+                <h3>Online meeting provider</h3>
+                <p class="muted">Pick the tool your organization uses. When a virtual or hybrid event is published, Assemvo creates the meeting and sends the link in confirmation emails. Keys are stored in Salesforce and never shown again after saving.</p>
+                <template lwc:if={settingsDraft}>
+                    <div class="sgrid">
+                        <lightning-combobox label="Provider" value={settingsDraft.provider} options={providerOptions} data-field="provider" onchange={handleSetting}></lightning-combobox>
+                        <lightning-input type="toggle" label="Create meeting links automatically" checked={settingsDraft.active} data-field="active" onchange={handleSetting} message-toggle-active="On" message-toggle-inactive="Off" disabled={isManual}></lightning-input>
+                    </div>
+                    <template lwc:if={isManual}><p class="hint">Manual link: staff paste a Zoom, Teams or Meet link into each virtual event's details. Nothing to connect.</p></template>
+                    <template lwc:if={isZoom}>
+                        <p class="hint">Zoom: create a Server-to-Server OAuth app in the Zoom App Marketplace with the meeting:write scope, then copy its Account ID, Client ID and Client Secret.</p>
+                        <div class="sgrid">
+                            <lightning-input label="Account ID" value={settingsDraft.accountId} data-field="accountId" onchange={handleSetting}></lightning-input>
+                            <lightning-input label="Client ID" value={settingsDraft.clientId} data-field="clientId" onchange={handleSetting}></lightning-input>
+                            <lightning-input type="password" label="Client Secret" placeholder={secretPlaceholder} data-field="clientSecret" onchange={handleSetting}></lightning-input>
+                            <lightning-input label="Host user email (optional)" value={settingsDraft.organizer} data-field="organizer" onchange={handleSetting}></lightning-input>
+                        </div>
+                    </template>
+                    <template lwc:if={isTeams}>
+                        <p class="hint">Microsoft Teams: register an app in Microsoft Entra ID with the OnlineMeetings.ReadWrite.All application permission, grant admin consent, and add an application access policy for the organizer.</p>
+                        <div class="sgrid">
+                            <lightning-input label="Tenant ID" value={settingsDraft.tenantId} data-field="tenantId" onchange={handleSetting}></lightning-input>
+                            <lightning-input label="Client ID" value={settingsDraft.clientId} data-field="clientId" onchange={handleSetting}></lightning-input>
+                            <lightning-input type="password" label="Client Secret" placeholder={secretPlaceholder} data-field="clientSecret" onchange={handleSetting}></lightning-input>
+                            <lightning-input label="Organizer (user email or ID)" value={settingsDraft.organizer} data-field="organizer" onchange={handleSetting}></lightning-input>
+                        </div>
+                    </template>
+                    <template lwc:if={isGoogle}>
+                        <p class="hint">Google Meet: create a service account with domain-wide delegation for the Calendar scope in Google Workspace, then paste its email and private key, and the Workspace user who organizes meetings.</p>
+                        <div class="sgrid">
+                            <lightning-input label="Service account email" value={settingsDraft.serviceAccountEmail} data-field="serviceAccountEmail" onchange={handleSetting}></lightning-input>
+                            <lightning-input label="Organizer (Workspace user email)" value={settingsDraft.organizer} data-field="organizer" onchange={handleSetting}></lightning-input>
+                        </div>
+                        <lightning-textarea label="Private key" placeholder={keyPlaceholder} data-field="privateKey" onchange={handleSetting}></lightning-textarea>
+                    </template>
+                    <div class="formact left">
+                        <lightning-button variant="brand" label="Save" onclick={saveSettings} disabled={busy}></lightning-button>
+                        <template lwc:if={usesSecretOrGoogle}><lightning-button label="Test connection" onclick={testSettings} disabled={busy}></lightning-button></template>
+                    </div>
+                    <template lwc:if={lastTest}><p class={lastTestCls}>Last test: {lastTest}</p></template>
+                </template>
+            </section>
+        </template>
+
+        <template lwc:if={isEvents}>
         <div class="cols">
             <!-- Event list -->
             <template lwc:if={showList}>
                 <section class={listCls}>
                     <lightning-input type="search" label="Search events" variant="label-hidden" placeholder="Search events" value={search} onchange={handleSearch}></lightning-input>
-                    <div class="filters">
-                        <template for:each={filterButtons} for:item="f">
-                            <lightning-button key={f.label} label={f.label} variant={f.variant} onclick={handleFilter}></lightning-button>
-                        </template>
-                    </div>
+                    <lightning-combobox label="Show" variant="label-hidden" value={filter} options={filterOptions} onchange={handleFilter}></lightning-combobox>
                     <template lwc:if={loadingList}><lightning-spinner size="small" alternative-text="Loading"></lightning-spinner></template>
                     <template lwc:if={hasEvents}>
                         <template for:each={eventCards} for:item="e">
-                            <div key={e.id} class={e.cls} data-id={e.id} onclick={handlePick} role="button" tabindex="0">
-                                <div class="row"><span class="evname">{e.name}</span><span class={e.statusCls}>{e.status}</span></div>
+                            <div key={e.id} class={e.cls} style={e.cardStyle} data-id={e.id} onclick={handlePick} role="button" tabindex="0">
+                                <div class="row"><span class="evname">{e.name}</span><span class="phase" style={e.phaseStyle}>{e.phase}</span></div>
                                 <div class="muted small">{e.type} · {e.format} · {e.when}</div>
                                 <div class="bar"><div class="fill" style={e.fill}></div></div>
                                 <div class="row small"><span>{e.seats}</span><span class="muted">{e.extra}</span></div>
@@ -38,20 +164,28 @@
                     <div class="head">
                         <div class="title">
                             <div class="kind">{ev.type} · {ev.format}</div>
-                            <h2>{ev.name} <span class={statusCls}>{ev.status}</span></h2>
+                            <h2>{ev.name} <span class="phase" style={headPhaseStyle}>{ev.phase}</span></h2>
                             <div class="muted">{when}<template lwc:if={ev.venue}> · {ev.venue}</template></div>
                         </div>
                         <div class="actions">
-                            <lightning-button label="Edit" icon-name="utility:edit" onclick={editEvent}></lightning-button>
-                            <lightning-button label={publishLabel} onclick={togglePublish}></lightning-button>
-                            <lightning-button-menu alternative-text="More actions" menu-alignment="right" icon-name="utility:down" onselect={handleHeaderAction}>
-                                <template lwc:if={ev.siteUrl}><lightning-menu-item label="Open on website" value="site"></lightning-menu-item></template>
-                                <lightning-menu-item label="Invite waitlist" value="invite"></lightning-menu-item>
-                                <template lwc:if={ev.ended}><lightning-menu-item label="Send no-show follow-ups" value="noshow"></lightning-menu-item></template>
+                            <lightning-button label="Edit" icon-name="utility:edit" onclick={editEvent} disabled={isCancelled}></lightning-button>
+                            <lightning-button-menu label="Actions" alternative-text="Event actions" menu-alignment="right" onselect={handleHeaderAction} disabled={busy}>
+                                <template for:each={actionItems} for:item="a">
+                                    <lightning-menu-item key={a.value} label={a.label} value={a.value}></lightning-menu-item>
+                                </template>
                             </lightning-button-menu>
                         </div>
                     </div>
 
+                    <template lwc:if={isCancelled}>
+                        <div class="banner bad"><b>This event is cancelled.</b> <template lwc:if={ev.cancellationReason}>{ev.cancellationReason}</template></div>
+                    </template>
+                    <template lwc:if={showMeeting}>
+                        <div class="banner meet">
+                            <template lwc:if={ev.joinLink}><b>Online meeting</b> ({meetingLabel}): <a href={ev.joinLink} target="_blank">{ev.joinLink}</a></template>
+                            <template lwc:else><b>Online meeting:</b> no link yet. Use Actions, then Create meeting link, or paste one with Edit.</template>
+                        </div>
+                    </template>
                     <div class="tiles">
                         <template for:each={tiles} for:item="t">
                             <div key={t.key} class={t.cls}><span>{t.label}</span><b>{t.value}</b><template lwc:if={t.sub}><small>{t.sub}</small></template></div>
@@ -209,6 +343,7 @@
             </template>
             <template lwc:if={noSelection}><section class="detail empty muted">Choose an event, or create a new one.</section></template>
         </div>
+        </template>
 
         <!-- New / edit event -->
         <template lwc:if={showEventForm}>
@@ -223,6 +358,39 @@
                             <div class="formact"><lightning-button label="Cancel" onclick={closeEventForm}></lightning-button><lightning-button variant="brand" type="submit" label="Save"></lightning-button></div>
                         </lightning-record-edit-form>
                     </div>
+                </div>
+            </section>
+            <div class="slds-backdrop slds-backdrop_open"></div>
+        </template>
+
+        <!-- Reschedule -->
+        <template lwc:if={rescheduleOpen}>
+            <section role="dialog" aria-modal="true" class="slds-modal slds-fade-in-open slds-modal_small">
+                <div class="slds-modal__container">
+                    <header class="slds-modal__header"><h2 class="slds-text-heading_medium">Reschedule {ev.name}</h2></header>
+                    <div class="slds-modal__content slds-p-around_medium">
+                        <lightning-input type="datetime" label="New start" value={reschedule.start} data-field="start" onchange={handleReschedule}></lightning-input>
+                        <lightning-input type="datetime" label="New end" value={reschedule.end} data-field="end" onchange={handleReschedule}></lightning-input>
+                        <lightning-input type="checkbox" label="Move all sessions by the same amount" checked={reschedule.moveSessions} data-field="moveSessions" onchange={handleReschedule}></lightning-input>
+                        <lightning-input type="checkbox" label="Email registrants the new date with an updated calendar invite" checked={reschedule.notify} data-field="notify" onchange={handleReschedule}></lightning-input>
+                    </div>
+                    <footer class="slds-modal__footer"><lightning-button label="Back" onclick={closeReschedule}></lightning-button> <lightning-button variant="brand" label="Reschedule" onclick={saveReschedule} disabled={busy}></lightning-button></footer>
+                </div>
+            </section>
+            <div class="slds-backdrop slds-backdrop_open"></div>
+        </template>
+
+        <!-- Cancel event -->
+        <template lwc:if={cancelOpen}>
+            <section role="dialog" aria-modal="true" class="slds-modal slds-fade-in-open slds-modal_small">
+                <div class="slds-modal__container">
+                    <header class="slds-modal__header"><h2 class="slds-text-heading_medium">Cancel {ev.name}?</h2></header>
+                    <div class="slds-modal__content slds-p-around_medium">
+                        <p class="muted">The event is hidden from the website and the waitlist is closed. This cannot be undone.</p>
+                        <lightning-textarea label="Reason (included in the email to registrants)" value={cancelForm.reason} data-field="reason" onchange={handleCancelForm}></lightning-textarea>
+                        <lightning-input type="checkbox" label="Refund paid tickets and email every registrant" checked={cancelForm.refund} data-field="refund" onchange={handleCancelForm}></lightning-input>
+                    </div>
+                    <footer class="slds-modal__footer"><lightning-button label="Keep event" onclick={closeCancel}></lightning-button> <lightning-button variant="destructive" label="Cancel event" onclick={confirmCancel} disabled={busy}></lightning-button></footer>
                 </div>
             </section>
             <div class="slds-backdrop slds-backdrop_open"></div>

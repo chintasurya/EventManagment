@@ -26,7 +26,7 @@ public without sharing class AssemvoNoShowService {
         Integer total = 0;
         for (Assemvo_Event__c e : [
             SELECT Id FROM Assemvo_Event__c
-            WHERE No_Shows_Processed__c = false AND End__c < :cutoff AND Status__c IN ('Published', 'Closed')
+            WHERE No_Shows_Processed__c = false AND End__c < :cutoff AND Status__c IN ('Published', 'Closed', 'Completed')
             ORDER BY End__c LIMIT 10
         ]) {
             total += sendForEvent(e.Id);

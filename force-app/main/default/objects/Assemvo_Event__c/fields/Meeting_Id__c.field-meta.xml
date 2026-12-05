@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<CustomField xmlns="http://soap.sforce.com/2006/04/metadata">
+    <fullName>Meeting_Id__c</fullName>
+    <label>Meeting Id</label>
+    <inlineHelpText>Id of the online meeting created with the configured meeting provider.</inlineHelpText>
+    <type>Text</type>
+    <length>255</length>
+</CustomField>

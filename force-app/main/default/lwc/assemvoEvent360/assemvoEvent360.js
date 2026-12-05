@@ -14,8 +14,20 @@ import sendNoShowEmails from '@salesforce/apex/AssemvoStaffController.sendNoShow
 import inviteWaitlist from '@salesforce/apex/AssemvoStaffController.inviteWaitlist';
 import setStatus from '@salesforce/apex/AssemvoStaffController.setStatus';
 import getQr from '@salesforce/apex/AssemvoStaffController.getQr';
+import getDashboard from '@salesforce/apex/AssemvoStaffController.getDashboard';
+import reschedule from '@salesforce/apex/AssemvoStaffController.reschedule';
+import cancelEvent from '@salesforce/apex/AssemvoStaffController.cancelEvent';
+import createMeetingLink from '@salesforce/apex/AssemvoStaffController.createMeetingLink';
+import getMeetingSettings from '@salesforce/apex/AssemvoStaffController.getMeetingSettings';
+import saveMeetingSettings from '@salesforce/apex/AssemvoStaffController.saveMeetingSettings';
+import testMeetingSettings from '@salesforce/apex/AssemvoStaffController.testMeetingSettings';
 
-const FILTERS = ['Upcoming', 'Past', 'Draft', 'All'];
+const FILTERS = ['Upcoming', 'In progress', 'Completed', 'On hold', 'Cancelled', 'Draft', 'All'];
+// One color per lifecycle phase, used for list cards, pills, dashboard tiles and charts.
+const PHASE_COLORS = {
+    Upcoming: '#0176d3', 'In progress': '#2e844a', Completed: '#5a4b9a', 'On hold': '#dd7a01', Cancelled: '#ba0517', Draft: '#8c8c8c'
+};
+const PROVIDERS = ['Manual link', 'Zoom', 'Microsoft Teams', 'Google Meet'];
 const ATTENDEE_FILTERS = ['All', 'Checked in', 'Not checked in', 'Pending payment', 'Cancelled'];
 const EVENT_FIELDS = ['Name', 'Type__c', 'Format__c', 'Status__c', 'Start__c', 'End__c', 'Venue__c', 'Capacity__c', 'Summary__c', 'Description__c',
     'Registration_Opens__c', 'Registration_Closes__c', 'Online_Join_Link__c', 'Waitlist_Enabled__c', 'Image_URL__c', 'Payment_Gateway__c', 'Business_Unit__c'];
@@ -52,9 +64,21 @@ export default class AssemvoEvent360 extends LightningElement {
     ticketFields = TICKET_FIELDS;
     isPhone = FORM_FACTOR === 'Small';
     scanner;
+    view = 'dashboard'; // 'dashboard' | 'events' | 'settings'
+    dash;
+    loadingDash = false;
+    rescheduleOpen = false;
+    reschedule = { start: null, end: null, moveSessions: true, notify: true };
+    cancelOpen = false;
+    cancelForm = { reason: '', refund: true };
+    busy = false;
+    settings;
+    settingsDraft; // set once the saved settings have loaded
+    settingsResult;
 
     connectedCallback() {
         this.loadEvents();
+        this.loadDashboard();
         try {
             this.scanner = getBarcodeScanner();
         } catch (e) {
@@ -66,9 +90,11 @@ export default class AssemvoEvent360 extends LightningElement {
     handlePageRef(ref) {
         const state = (ref && ref.state) || {};
         if (state.c__eventId && state.c__eventId !== this.selectedId) {
+            this.view = 'events';
             this.selectEvent(state.c__eventId);
         }
         if (state.c__checkin && state.c__checkin !== this.lastScanned) {
+            this.view = 'events';
             this.lastScanned = state.c__checkin;
             this.activeTab = 'checkin';
             this.doCheckIn(state.c__checkin);
@@ -81,7 +107,7 @@ export default class AssemvoEvent360 extends LightningElement {
         this.loadingList = true;
         try {
             this.events = await listEvents({ search: this.search, filter: this.filter });
-            if (!this.selectedId && this.events.length && !this.isPhone) {
+            if (!this.selectedId && this.events.length && !this.isPhone && this.view === 'events') {
                 this.selectEvent(this.events[0].id);
             }
         } catch (e) {
@@ -109,7 +135,132 @@ export default class AssemvoEvent360 extends LightningElement {
     }
 
     async refreshAll() {
-        await Promise.all([this.loadDetail(), this.loadEvents()]);
+        await Promise.all([this.loadDetail(), this.loadEvents(), this.loadDashboard()]);
+    }
+
+    async loadDashboard() {
+        this.loadingDash = true;
+        try {
+            this.dash = await getDashboard();
+        } catch (e) {
+            this.toast('Could not load dashboard', this.msg(e), 'error');
+        }
+        this.loadingDash = false;
+    }
+
+    // ---------- top views ----------
+
+    get isDashboard() { return this.view === 'dashboard'; }
+    get isEvents() { return this.view === 'events'; }
+    get isSettings() { return this.view === 'settings'; }
+    get viewButtons() {
+        return [
+            { value: 'dashboard', label: 'Dashboard', icon: 'utility:chart' },
+            { value: 'events', label: 'Events', icon: 'utility:event' },
+            { value: 'settings', label: 'Meeting settings', icon: 'utility:settings' }
+        ].map((v) => ({ ...v, variant: v.value === this.view ? 'brand' : 'neutral' }));
+    }
+
+    switchView(e) {
+        this.view = e.currentTarget.dataset.value;
+        if (this.view === 'settings' && !this.settings) this.loadSettings();
+        if (this.view === 'dashboard') this.loadDashboard();
+        if (this.view === 'events' && !this.selectedId && this.events.length && !this.isPhone) this.selectEvent(this.events[0].id);
+    }
+
+    openEventFromChart(e) {
+        const id = e.currentTarget.dataset.id;
+        if (!id) return;
+        this.view = 'events';
+        this.filter = 'All';
+        this.loadEvents();
+        this.selectEvent(id);
+    }
+
+    phaseStyle(phase) {
+        return `background:${PHASE_COLORS[phase] || '#8c8c8c'}`;
+    }
+
+    // ---------- dashboard ----------
+
+    get phaseTiles() {
+        if (!this.dash) return [];
+        return ['Upcoming', 'In progress', 'Completed', 'On hold', 'Cancelled', 'Draft'].map((p) => ({
+            key: p, label: p, value: this.dash.phases[p] || 0, style: `border-top:4px solid ${PHASE_COLORS[p]}`, dot: this.phaseStyle(p)
+        }));
+    }
+    get dashTotals() {
+        if (!this.dash) return [];
+        return [
+            { key: 'r', label: 'Registrations (30 days)', value: this.dash.registrations30 },
+            { key: 'a', label: 'Attendance rate (completed)', value: this.dash.attendanceRate === null || this.dash.attendanceRate === undefined ? 'n/a' : this.dash.attendanceRate + '%' },
+            { key: 'n', label: 'No-shows (completed)', value: this.dash.noShows },
+            { key: 'v', label: 'Net revenue (30 days)', value: this.money(this.dash.revenue30) }
+        ];
+    }
+
+    // Vertical bars: registrations per day for the last 30 days.
+    get regChart() {
+        const W = 600, H = 200, pad = 28, bottom = 26;
+        const days = this.dash ? this.dash.registrationsByDay : [];
+        const max = Math.max(1, ...days.map((d) => d.count));
+        const bw = (W - pad) / Math.max(1, days.length);
+        const bars = days.map((d, i) => {
+            const h = Math.round(((H - bottom - 10) * d.count) / max);
+            const dt = new Date(d.date + 'T12:00:00');
+            return {
+                key: d.date, x: pad + i * bw + 2, y: H - bottom - h, w: Math.max(2, bw - 4), h,
+                title: `${dt.toLocaleDateString(undefined, { month: 'short', day: 'numeric' })}: ${d.count}`,
+                label: i % 5 === 0 ? dt.toLocaleDateString(undefined, { month: 'short', day: 'numeric' }) : null,
+                lx: pad + i * bw + bw / 2, ly: H - 8
+            };
+        });
+        const ticks = [0, Math.ceil(max / 2), max].map((v) => ({ key: 't' + v, v, y: H - bottom - ((H - bottom - 10) * v) / max, ty: H - bottom - ((H - bottom - 10) * v) / max + 4 }));
+        return { view: `0 0 ${W} ${H}`, bars, ticks, x2: W, base: H - bottom };
+    }
+    get hasRegData() { return this.dash && this.dash.registrationsByDay.some((d) => d.count > 0); }
+
+    // Horizontal paired bars: registered vs attended at recent completed events.
+    get attendanceRows() {
+        const rows = this.dash ? this.dash.attendance : [];
+        const max = Math.max(1, ...rows.map((r) => r.registered));
+        return rows.map((r) => ({
+            ...r,
+            regStyle: `width:${(r.registered / max) * 100}%`,
+            attStyle: `width:${(r.attended / max) * 100}%`,
+            rate: r.registered ? Math.round((r.attended / r.registered) * 100) + '%' : 'n/a',
+            when: this.fmt(r.start, false)
+        }));
+    }
+    get hasAttendanceRows() { return this.attendanceRows.length > 0; }
+
+    // Fill rate for the next upcoming and in-progress events.
+    get fillRows() {
+        return (this.dash ? this.dash.fill : []).map((f) => {
+            const pct = f.capacity ? Math.min(100, Math.round((f.registered / f.capacity) * 100)) : 0;
+            return {
+                ...f, pct: f.capacity ? pct + '%' : `${f.registered} registered`, barStyle: `width:${pct}%;${this.phaseStyle(f.phase)}`,
+                seats: f.capacity ? `${f.registered} / ${f.capacity}` : `${f.registered}`, when: this.fmt(f.start, false),
+                wl: f.waitlist ? `${f.waitlist} waiting` : ''
+            };
+        });
+    }
+    get hasFillRows() { return this.fillRows.length > 0; }
+
+    // Donut: events by phase.
+    get donut() {
+        if (!this.dash) return { segments: [], total: 0 };
+        const entries = Object.keys(PHASE_COLORS).map((p) => ({ p, v: this.dash.phases[p] || 0 })).filter((e) => e.v > 0);
+        const total = entries.reduce((a, e) => a + e.v, 0);
+        const r = 60, c = 2 * Math.PI * r;
+        let offset = 0;
+        const segments = entries.map((e) => {
+            const len = (e.v / total) * c;
+            const seg = { key: e.p, color: PHASE_COLORS[e.p], dash: `${len} ${c - len}`, offset: -offset, label: `${e.p}: ${e.v}` };
+            offset += len;
+            return seg;
+        });
+        return { segments, total };
     }
 
     // ---------- formatting ----------
@@ -132,8 +283,8 @@ export default class AssemvoEvent360 extends LightningElement {
 
     // ---------- list ----------
 
-    get filterButtons() {
-        return FILTERS.map((f) => ({ label: f, variant: f === this.filter ? 'brand' : 'neutral' }));
+    get filterOptions() {
+        return FILTERS.map((f) => ({ label: f, value: f }));
     }
 
     get eventCards() {
@@ -143,7 +294,8 @@ export default class AssemvoEvent360 extends LightningElement {
                 ...e,
                 when: this.fmt(e.start, false),
                 cls: 'ev' + (e.id === this.selectedId ? ' on' : ''),
-                statusCls: 'pill s-' + (e.status || '').toLowerCase(),
+                cardStyle: `border-left:5px solid ${PHASE_COLORS[e.phase] || '#8c8c8c'}`,
+                phaseStyle: this.phaseStyle(e.phase),
                 fill: `width:${pct}%`,
                 seats: e.capacity ? `${e.registered} / ${e.capacity} registered` : `${e.registered} registered`,
                 extra: e.ended ? `${e.attended} attended` : (e.waitlist ? `${e.waitlist} waiting` : '')
@@ -164,7 +316,7 @@ export default class AssemvoEvent360 extends LightningElement {
     }
 
     handleFilter(e) {
-        this.filter = e.target.label;
+        this.filter = e.detail.value;
         this.loadEvents();
     }
 
@@ -182,9 +334,26 @@ export default class AssemvoEvent360 extends LightningElement {
     get ev() { return this.data ? this.data.event : {}; }
     get k() { return this.data ? this.data.kpis : {}; }
     get when() { return this.ev.start ? `${this.fmt(this.ev.start)} to ${this.fmt(this.ev.end)}` : 'Date to be announced'; }
-    get statusCls() { return 'pill s-' + (this.ev.status || '').toLowerCase(); }
-    get isPublished() { return this.ev.status === 'Published'; }
-    get publishLabel() { return this.isPublished ? 'Unpublish' : 'Publish'; }
+    get headPhaseStyle() { return this.phaseStyle(this.ev.phase); }
+    get isCancelled() { return this.ev.status === 'Cancelled'; }
+    get showMeeting() { return this.ev.virtual; }
+    get meetingLabel() { return this.ev.meetingProvider ? `via ${this.ev.meetingProvider}` : 'manual link'; }
+    get actionItems() {
+        const st = this.ev.status;
+        const items = [];
+        if (st === 'Cancelled') return [{ value: 'site', label: 'Open on website' }];
+        if (st === 'Draft' || st === 'On Hold' || st === 'Completed') items.push({ value: 'publish', label: st === 'On Hold' ? 'Resume (publish)' : 'Publish' });
+        if (st === 'Published') items.push({ value: 'hold', label: 'Put on hold' });
+        if (st === 'Published') items.push({ value: 'draft', label: 'Unpublish (back to draft)' });
+        items.push({ value: 'reschedule', label: 'Reschedule' });
+        if (st !== 'Completed') items.push({ value: 'complete', label: 'Mark completed' });
+        items.push({ value: 'cancel', label: 'Cancel event' });
+        if (this.ev.virtual && !this.ev.joinLink) items.push({ value: 'meeting', label: 'Create meeting link' });
+        if (this.ev.siteUrl) items.push({ value: 'site', label: 'Open on website' });
+        items.push({ value: 'invite', label: 'Invite waitlist' });
+        if (this.ev.ended) items.push({ value: 'noshow', label: 'Send no-show follow-ups' });
+        return items;
+    }
     get tiles() {
         const k = this.k;
         const t = [
@@ -375,16 +544,136 @@ export default class AssemvoEvent360 extends LightningElement {
         if (v === 'site') window.open(this.ev.siteUrl, '_blank');
         else if (v === 'invite') this.handleInviteWaitlist();
         else if (v === 'noshow') this.handleNoShows();
+        else if (v === 'publish') this.changeStatus('Published', 'Event published', 'It is bookable on the website.');
+        else if (v === 'hold') this.changeStatus('On Hold', 'Event on hold', 'Registration is paused and it is hidden from the website.');
+        else if (v === 'draft') this.changeStatus('Draft', 'Event unpublished', 'It is hidden from the website.');
+        else if (v === 'complete') this.changeStatus('Completed', 'Event completed', 'No-show follow-ups go out automatically.');
+        else if (v === 'reschedule') this.openReschedule();
+        else if (v === 'cancel') this.openCancel();
+        else if (v === 'meeting') this.makeMeetingLink();
     }
 
-    async togglePublish() {
+    async changeStatus(status, title, message) {
+        this.busy = true;
         try {
-            await setStatus({ eventId: this.selectedId, status: this.isPublished ? 'Draft' : 'Published' });
-            this.toast(this.isPublished ? 'Event unpublished' : 'Event published', this.isPublished ? 'It is hidden from the website.' : 'It is now bookable on the website.', 'success');
+            const link = await setStatus({ eventId: this.selectedId, status });
+            this.toast(title, link && status === 'Published' && !this.ev.joinLink ? `${message} Meeting link created.` : message, 'success');
             await this.refreshAll();
         } catch (e) {
             this.toast('Could not change status', this.msg(e), 'error');
         }
+        this.busy = false;
+    }
+
+    async makeMeetingLink() {
+        this.busy = true;
+        try {
+            await createMeetingLink({ eventId: this.selectedId });
+            this.toast('Meeting link created', 'It goes into confirmation and reminder emails.', 'success');
+            await this.loadDetail();
+        } catch (e) {
+            this.toast('Could not create meeting link', this.msg(e), 'error');
+        }
+        this.busy = false;
+    }
+
+    // ---------- reschedule and cancel ----------
+
+    openReschedule() {
+        this.reschedule = { start: this.ev.start, end: this.ev.end, moveSessions: true, notify: true };
+        this.rescheduleOpen = true;
+    }
+    closeReschedule() { this.rescheduleOpen = false; }
+    handleReschedule(e) {
+        const f = e.target.dataset.field;
+        this.reschedule = { ...this.reschedule, [f]: e.target.type === 'checkbox' || e.target.type === 'toggle' ? e.target.checked : e.target.value };
+    }
+    async saveReschedule() {
+        this.busy = true;
+        try {
+            await reschedule({ eventId: this.selectedId, newStart: this.reschedule.start, newEnd: this.reschedule.end,
+                moveSessions: this.reschedule.moveSessions, notifyRegistrants: this.reschedule.notify });
+            this.rescheduleOpen = false;
+            this.toast('Event rescheduled', this.reschedule.notify ? 'Registrants were emailed the new date with an updated calendar invite.' : '', 'success');
+            await this.refreshAll();
+        } catch (e) {
+            this.toast('Could not reschedule', this.msg(e), 'error');
+        }
+        this.busy = false;
+    }
+
+    openCancel() {
+        this.cancelForm = { reason: '', refund: true };
+        this.cancelOpen = true;
+    }
+    closeCancel() { this.cancelOpen = false; }
+    handleCancelForm(e) {
+        const f = e.target.dataset.field;
+        this.cancelForm = { ...this.cancelForm, [f]: e.target.type === 'checkbox' || e.target.type === 'toggle' ? e.target.checked : e.target.value };
+    }
+    async confirmCancel() {
+        this.busy = true;
+        try {
+            await cancelEvent({ eventId: this.selectedId, reason: this.cancelForm.reason, refundAndNotify: this.cancelForm.refund });
+            this.cancelOpen = false;
+            this.toast('Event cancelled', this.cancelForm.refund ? 'Registrants are being refunded and emailed in the background.' : 'Registrants were not contacted.', 'success');
+            await this.refreshAll();
+        } catch (e) {
+            this.toast('Could not cancel', this.msg(e), 'error');
+        }
+        this.busy = false;
+    }
+
+    // ---------- meeting provider settings ----------
+
+    async loadSettings() {
+        try {
+            this.settings = await getMeetingSettings();
+            this.settingsDraft = { ...this.settings, clientSecret: '', privateKey: '' };
+        } catch (e) {
+            this.toast('Could not load settings', this.msg(e), 'error');
+        }
+    }
+    get providerOptions() { return PROVIDERS.map((p) => ({ label: p, value: p })); }
+    get isZoom() { return this.settingsDraft.provider === 'Zoom'; }
+    get isTeams() { return this.settingsDraft.provider === 'Microsoft Teams'; }
+    get isGoogle() { return this.settingsDraft.provider === 'Google Meet'; }
+    get isManual() { return !this.settingsDraft.provider || this.settingsDraft.provider === 'Manual link'; }
+    get usesSecret() { return this.isZoom || this.isTeams; }
+    get usesSecretOrGoogle() { return this.usesSecret || this.isGoogle; }
+    get secretPlaceholder() { return this.settings && this.settings.hasSecret ? 'Saved. Leave blank to keep it' : 'Paste the client secret'; }
+    get keyPlaceholder() { return this.settings && this.settings.hasKey ? 'Saved. Leave blank to keep it' : 'Paste the private_key value from the JSON key file'; }
+    get lastTest() {
+        if (!this.settings || !this.settings.lastTestResult) return null;
+        return `${this.settings.lastTestResult} (${this.fmt(this.settings.lastTested)})`;
+    }
+    get lastTestCls() { return 'testres ' + (this.settings && this.settings.lastTestResult && this.settings.lastTestResult.startsWith('Failed') ? 'bad' : 'ok'); }
+    handleSetting(e) {
+        const f = e.target.dataset.field;
+        const v = e.target.type === 'checkbox' || e.target.type === 'toggle' ? e.target.checked : (e.detail && e.detail.value !== undefined ? e.detail.value : e.target.value);
+        this.settingsDraft = { ...this.settingsDraft, [f]: v };
+    }
+    async saveSettings() {
+        this.busy = true;
+        try {
+            await saveMeetingSettings({ settingsJson: JSON.stringify(this.settingsDraft) });
+            this.toast('Meeting settings saved', this.isManual ? 'Staff paste meeting links on each event.' : 'Virtual events get a meeting link when they are published.', 'success');
+            await this.loadSettings();
+        } catch (e) {
+            this.toast('Could not save', this.msg(e), 'error');
+        }
+        this.busy = false;
+    }
+    async testSettings() {
+        this.busy = true;
+        try {
+            const r = await testMeetingSettings();
+            this.toast(r.startsWith('Failed') ? 'Connection failed' : 'Connected', r, r.startsWith('Failed') ? 'error' : 'success');
+            await this.loadSettings();
+        } catch (e) {
+            this.toast('Test failed', this.msg(e), 'error');
+        }
+        this.busy = false;
     }
 
     async handleInviteWaitlist() {

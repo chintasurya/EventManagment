@@ -290,15 +290,20 @@ public without sharing class AssemvoRegistrationService {
     }
 
     public static void cancel(String token, String returnUrl) {
-        doCancel(findByToken(token, true), returnUrl, 'Cancelled by attendee');
+        doCancel(findByToken(token, true), returnUrl, 'Cancelled by attendee', null);
     }
 
     /** Staff cancellation from the Event 360 workspace (same refund rules as the attendee link). */
     public static void cancelById(Id regId, String returnUrl) {
-        doCancel(lockRegistration(regId), returnUrl, 'Cancelled by staff');
+        doCancel(lockRegistration(regId), returnUrl, 'Cancelled by staff', null);
     }
 
-    private static void doCancel(Assemvo_Registration__c reg, String returnUrl, String reason) {
+    /** Whole event cancelled: refund and tell the attendee why; no waitlist invites. */
+    public static void cancelForEvent(Id regId, String eventReason) {
+        doCancel(lockRegistration(regId), null, 'Event cancelled', String.isBlank(eventReason) ? 'The event has been cancelled.' : eventReason);
+    }
+
+    private static void doCancel(Assemvo_Registration__c reg, String returnUrl, String reason, String eventCancelledReason) {
         if (reg.Status__c != CONFIRMED) {
             throw new AssemvoException('This registration is already ' + reg.Status__c.toLowerCase() + '.');
         }
@@ -312,7 +317,7 @@ public without sharing class AssemvoRegistrationService {
 
         // Refund callouts first, then DML (cancellation and refunds reuse the gateway adapter).
         List<Assemvo_Refund__c> refunds = new List<Assemvo_Refund__c>();
-        Boolean beforeStart = ev.Start__c == null || System.now() < ev.Start__c;
+        Boolean beforeStart = eventCancelledReason != null || ev.Start__c == null || System.now() < ev.Start__c;
         for (Assemvo_Payment__c p : paid) {
             if (!beforeStart) {
                 continue;
@@ -344,8 +349,10 @@ public without sharing class AssemvoRegistrationService {
         update reg;
         update paid;
         insert refunds;
-        AssemvoNotificationService.sendCancellation(reg.Id, returnUrl);
-        AssemvoWaitlistService.inviteNext(ev.Id, freedSessions, returnUrl);
+        AssemvoNotificationService.sendCancellation(reg.Id, returnUrl, eventCancelledReason);
+        if (eventCancelledReason == null) {
+            AssemvoWaitlistService.inviteNext(ev.Id, freedSessions, returnUrl);
+        }
     }
 
     public static void updateSessions(String token, List<String> sessionIds, String returnUrl) {

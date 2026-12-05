@@ -14,7 +14,7 @@ SPEC = {
     'Assemvo_Event__c': ('Event Program', 'Event Programs', ('Event Name', 'Text'), [
         ('Type__c', 'Type', pick('Conference', 'Class', 'Event')),
         ('Format__c', 'Format', pick('In Person', 'Online', 'Hybrid')),
-        ('Status__c', 'Status', pick('Draft', 'Published', 'Closed', 'Cancelled')),
+        ('Status__c', 'Status', pick('Draft', 'Published', 'On Hold', 'Completed', 'Closed', 'Cancelled')),
         ('Start__c', 'Start', {'type': 'DateTime'}),
         ('End__c', 'End', {'type': 'DateTime'}),
         ('Venue__c', 'Venue', {'type': 'Text', 'length': 255}),
@@ -31,6 +31,8 @@ SPEC = {
         ('Waitlist_Enabled__c', 'Waitlist Enabled', {'type': 'Checkbox', 'default': 'true'}),
         ('Business_Unit__c', 'Business Unit', {'type': 'Text', 'length': 80}),
         ('Payment_Gateway__c', 'Payment Gateway', {'type': 'Text', 'length': 80, 'help': 'Developer name of an Assemvo Payment Gateway setting. Blank uses the default gateway.'}),
+        ('Cancellation_Reason__c', 'Cancellation Reason', {'type': 'TextArea'}),
+        ('Meeting_Id__c', 'Meeting Id', {'type': 'Text', 'length': 255, 'help': 'Id of the online meeting created with the configured meeting provider.'}),
         ('No_Shows_Processed__c', 'No-Show Emails Sent', {'type': 'Checkbox', 'default': 'false', 'help': 'Set when follow-up emails have gone to registrants who did not attend.'}),
     ], 'Custom20: Calendar'),
     'Assemvo_Track__c': ('Track', 'Tracks', ('Track Name', 'Text'), [
@@ -119,6 +121,19 @@ SPEC = {
         ('Last4__c', 'Card Last 4', {'type': 'Text', 'length': 4}),
         ('Token__c', 'Gateway Token', {'type': 'Text', 'length': 120}),
     ], 'Custom41: Building'),
+    'Assemvo_Meeting_Config__c': ('Meeting Provider Setting', 'Meeting Provider Settings', ('Setting Name', 'Text'), [
+        ('Provider__c', 'Provider', pick('Manual link', 'Zoom', 'Microsoft Teams', 'Google Meet')),
+        ('Active__c', 'Active', {'type': 'Checkbox', 'default': 'false'}),
+        ('Account_Id__c', 'Account Id (Zoom)', {'type': 'Text', 'length': 255}),
+        ('Tenant_Id__c', 'Tenant Id (Microsoft)', {'type': 'Text', 'length': 255}),
+        ('Client_Id__c', 'Client Id', {'type': 'Text', 'length': 255}),
+        ('Client_Secret__c', 'Client Secret', {'type': 'EncryptedText', 'length': 175}),
+        ('Organizer__c', 'Organizer user (email or id)', {'type': 'Text', 'length': 255}),
+        ('Service_Account_Email__c', 'Service Account Email (Google)', {'type': 'Text', 'length': 255}),
+        ('Private_Key__c', 'Private Key (Google)', {'type': 'LongTextArea', 'length': 5000, 'lines': 3}),
+        ('Last_Test_Result__c', 'Last Test Result', {'type': 'Text', 'length': 255}),
+        ('Last_Tested__c', 'Last Tested', {'type': 'DateTime'}),
+    ], None),
     'Assemvo_Refund__c': ('Refund', 'Refunds', ('Refund Number', 'AutoNumber'), [
         ('Payment__c', 'Payment', {'type': 'MasterDetail', 'ref': 'Assemvo_Payment__c', 'rel': 'Refunds'}),
         ('Amount__c', 'Amount', {'type': 'Currency', 'precision': 10, 'scale': 2}),
@@ -140,6 +155,9 @@ LIST_VIEWS = {
     'Assemvo_Track__c': ['NAME', 'Event__c', 'Color__c'],
     'Assemvo_Refund__c': ['NAME', 'Payment__c', 'Amount__c', 'Status__c', 'Reason__c'],
 }
+
+# Holds meeting provider keys: private to its owner and admins.
+PRIVATE_OBJECTS = {'Assemvo_Meeting_Config__c'}
 
 TAB_OBJECTS = ['Assemvo_Event__c', 'Assemvo_Session__c', 'Assemvo_Speaker__c', 'Assemvo_Registration__c', 'Assemvo_Waitlist_Entry__c', 'Assemvo_Payment__c']
 
@@ -174,6 +192,8 @@ def field_xml(api, label, f):
         x.append(f'    <type>{t}</type>')
         if t in ('Text',):
             x.append(f'    <length>{f["length"]}</length>')
+        if t == 'EncryptedText':
+            x += [f'    <length>{f["length"]}</length>', '    <maskChar>asterisk</maskChar>', '    <maskType>all</maskType>']
         if t in ('LongTextArea',):
             x += [f'    <length>{f["length"]}</length>', f'    <visibleLines>{f["lines"]}</visibleLines>']
         if t in ('Number', 'Currency'):
@@ -209,7 +229,7 @@ def main():
     <label>{escape(label)}</label>
     <pluralLabel>{escape(plural)}</pluralLabel>
     {name_field}
-    <sharingModel>{'ControlledByParent' if has_md else 'ReadWrite'}</sharingModel>
+    <sharingModel>{'ControlledByParent' if has_md else ('Private' if obj in PRIVATE_OBJECTS else 'ReadWrite')}</sharingModel>
     <externalSharingModel>{'ControlledByParent' if has_md else 'Private'}</externalSharingModel>
 </CustomObject>
 ''')

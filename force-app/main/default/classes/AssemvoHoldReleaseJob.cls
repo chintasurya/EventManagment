@@ -1,7 +1,8 @@
-/** Releases seats held by unpaid registrations after the hold time. Schedule with scheduleEvery15Minutes(). */
+/** Every 15 minutes: releases unpaid seat holds and completes events whose schedule has ended. */
 public without sharing class AssemvoHoldReleaseJob implements Schedulable {
     public void execute(SchedulableContext sc) {
         AssemvoRegistrationService.expireHolds(null);
+        AssemvoLifecycleService.completeEnded();
     }
 
     /** Schedules four hourly runs (every 15 minutes); skips any that already exist. */

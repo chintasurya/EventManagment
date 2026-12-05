@@ -10,32 +10,106 @@ public with sharing class AssemvoStaffController {
         try {
             String term = String.isBlank(search) ? '%' : '%' + search.trim() + '%';
             Datetime now = System.now();
-            List<Assemvo_Event__c> evs;
-            if (filter == 'Past') {
-                evs = [SELECT Id, Name, Type__c, Format__c, Status__c, Start__c, End__c, Venue__c, Capacity__c FROM Assemvo_Event__c
-                       WHERE Name LIKE :term AND End__c < :now ORDER BY Start__c DESC LIMIT 200];
-            } else if (filter == 'Draft') {
-                evs = [SELECT Id, Name, Type__c, Format__c, Status__c, Start__c, End__c, Venue__c, Capacity__c FROM Assemvo_Event__c
-                       WHERE Name LIKE :term AND Status__c = 'Draft' ORDER BY Start__c LIMIT 200];
-            } else if (filter == 'All') {
-                evs = [SELECT Id, Name, Type__c, Format__c, Status__c, Start__c, End__c, Venue__c, Capacity__c FROM Assemvo_Event__c
-                       WHERE Name LIKE :term ORDER BY Start__c DESC LIMIT 200];
-            } else {
-                evs = [SELECT Id, Name, Type__c, Format__c, Status__c, Start__c, End__c, Venue__c, Capacity__c FROM Assemvo_Event__c
-                       WHERE Name LIKE :term AND (End__c = null OR End__c >= :now) ORDER BY Start__c LIMIT 200];
-            }
+            List<Assemvo_Event__c> evs = [
+                SELECT Id, Name, Type__c, Format__c, Status__c, Start__c, End__c, Venue__c, Capacity__c FROM Assemvo_Event__c
+                WHERE Name LIKE :term ORDER BY Start__c LIMIT 500
+            ];
             Map<Id, Map<String, Integer>> counts = registrationCounts(new Map<Id, Assemvo_Event__c>(evs).keySet());
             List<Map<String, Object>> out = new List<Map<String, Object>>();
             for (Assemvo_Event__c e : evs) {
+                String ph = AssemvoLifecycleService.phase(e, now);
+                if (String.isNotBlank(filter) && filter != 'All' && filter != ph) {
+                    continue;
+                }
                 Map<String, Integer> c = counts.containsKey(e.Id) ? counts.get(e.Id) : new Map<String, Integer>();
                 out.add(new Map<String, Object>{
-                    'id' => e.Id, 'name' => e.Name, 'type' => e.Type__c, 'format' => e.Format__c, 'status' => e.Status__c,
+                    'id' => e.Id, 'name' => e.Name, 'type' => e.Type__c, 'format' => e.Format__c, 'status' => e.Status__c, 'phase' => ph,
                     'start' => e.Start__c, 'end' => e.End__c, 'venue' => e.Venue__c, 'capacity' => e.Capacity__c,
                     'registered' => n(c, 'registered'), 'attended' => n(c, 'attended'), 'waitlist' => n(c, 'waitlist'),
                     'ended' => e.End__c != null && e.End__c < now
                 });
             }
+            if (filter == 'Completed' || filter == 'Cancelled') {
+                List<Map<String, Object>> reversed = new List<Map<String, Object>>();
+                for (Integer k = out.size() - 1; k >= 0; k--) {
+                    reversed.add(out[k]);
+                }
+                return reversed;
+            }
             return out;
+        } catch (Exception e) {
+            throw fail(e);
+        }
+    }
+
+    /** Staff dashboard across all events: phases, registrations over time, attendance and fill. */
+    @AuraEnabled
+    public static Map<String, Object> getDashboard() {
+        try {
+            Datetime now = System.now();
+            List<Assemvo_Event__c> evs = [SELECT Id, Name, Status__c, Start__c, End__c, Capacity__c FROM Assemvo_Event__c ORDER BY Start__c LIMIT 1000];
+            Map<String, Integer> phases = new Map<String, Integer>{ 'Upcoming' => 0, 'In progress' => 0, 'Completed' => 0, 'On hold' => 0, 'Cancelled' => 0, 'Draft' => 0 };
+            List<Assemvo_Event__c> completed = new List<Assemvo_Event__c>();
+            List<Assemvo_Event__c> upcoming = new List<Assemvo_Event__c>();
+            for (Assemvo_Event__c e : evs) {
+                String ph = AssemvoLifecycleService.phase(e, now);
+                phases.put(ph, phases.get(ph) + 1);
+                if (ph == 'Completed') {
+                    completed.add(e);
+                } else if (ph == 'Upcoming' || ph == 'In progress') {
+                    upcoming.add(e);
+                }
+            }
+            Map<Id, Map<String, Integer>> counts = registrationCounts(new Map<Id, Assemvo_Event__c>(evs).keySet());
+
+            List<Map<String, Object>> attendance = new List<Map<String, Object>>();
+            Integer regDone = 0, attDone = 0;
+            for (Integer k = completed.size() - 1; k >= 0 && attendance.size() < 8; k--) {
+                Assemvo_Event__c e = completed[k];
+                Map<String, Integer> c = counts.get(e.Id);
+                attendance.add(new Map<String, Object>{ 'id' => e.Id, 'name' => e.Name, 'start' => e.Start__c, 'registered' => n(c, 'registered'), 'attended' => n(c, 'attended') });
+                regDone += n(c, 'registered');
+                attDone += n(c, 'attended');
+            }
+            List<Map<String, Object>> fill = new List<Map<String, Object>>();
+            for (Assemvo_Event__c e : upcoming) {
+                if (fill.size() >= 8) {
+                    break;
+                }
+                Map<String, Integer> c = counts.get(e.Id);
+                fill.add(new Map<String, Object>{ 'id' => e.Id, 'name' => e.Name, 'start' => e.Start__c, 'registered' => n(c, 'registered'),
+                    'capacity' => e.Capacity__c, 'waitlist' => n(c, 'waitlist'), 'phase' => AssemvoLifecycleService.phase(e, now) });
+            }
+
+            Map<String, Integer> byDay = new Map<String, Integer>();
+            Integer last30 = 0;
+            for (AggregateResult ar : [
+                SELECT DAY_ONLY(convertTimezone(CreatedDate)) d, COUNT(Id) c FROM Assemvo_Registration__c
+                WHERE CreatedDate = LAST_N_DAYS:29 AND Status__c IN ('Confirmed', 'Cancelled') GROUP BY DAY_ONLY(convertTimezone(CreatedDate))
+            ]) {
+                Integer c = (Integer) ar.get('c');
+                byDay.put(String.valueOf((Date) ar.get('d')), c);
+                last30 += c;
+            }
+            List<Map<String, Object>> days = new List<Map<String, Object>>();
+            Date today = Date.today();
+            for (Integer k = 29; k >= 0; k--) {
+                Date d = today.addDays(-k);
+                days.add(new Map<String, Object>{ 'date' => d, 'count' => byDay.containsKey(String.valueOf(d)) ? byDay.get(String.valueOf(d)) : 0 });
+            }
+
+            Decimal revenue = 0;
+            for (AggregateResult ar : [
+                SELECT SUM(Amount__c) amt, SUM(Refunded_Amount__c) ref FROM Assemvo_Payment__c
+                WHERE CreatedDate = LAST_N_DAYS:29 AND Status__c IN ('Succeeded', 'Refunded', 'Partially Refunded')
+            ]) {
+                revenue = (ar.get('amt') == null ? 0 : (Decimal) ar.get('amt')) - (ar.get('ref') == null ? 0 : (Decimal) ar.get('ref'));
+            }
+            return new Map<String, Object>{
+                'phases' => phases, 'registrationsByDay' => days, 'attendance' => attendance, 'fill' => fill,
+                'registrations30' => last30, 'revenue30' => revenue,
+                'attendanceRate' => regDone == 0 ? null : Math.round(attDone * 100.0 / regDone), 'noShows' => regDone - attDone
+            };
         } catch (Exception e) {
             throw fail(e);
         }
@@ -46,7 +120,8 @@ public with sharing class AssemvoStaffController {
         try {
             Assemvo_Event__c e = [
                 SELECT Id, Name, Type__c, Format__c, Status__c, Start__c, End__c, Venue__c, Summary__c, Capacity__c, Seats_Taken__c, Seats_Held__c,
-                    Seats_Available__c, Registration_Opens__c, Registration_Closes__c, Online_Join_Link__c, Waitlist_Enabled__c, No_Shows_Processed__c
+                    Seats_Available__c, Registration_Opens__c, Registration_Closes__c, Online_Join_Link__c, Waitlist_Enabled__c, No_Shows_Processed__c,
+                    Cancellation_Reason__c, Meeting_Id__c
                 FROM Assemvo_Event__c WHERE Id = :eventId
             ];
             Datetime now = System.now();
@@ -137,7 +212,9 @@ public with sharing class AssemvoStaffController {
                     'id' => e.Id, 'name' => e.Name, 'type' => e.Type__c, 'format' => e.Format__c, 'status' => e.Status__c,
                     'start' => e.Start__c, 'end' => e.End__c, 'venue' => e.Venue__c, 'summary' => e.Summary__c, 'capacity' => e.Capacity__c,
                     'joinLink' => e.Online_Join_Link__c, 'waitlistEnabled' => e.Waitlist_Enabled__c, 'noShowsProcessed' => e.No_Shows_Processed__c,
-                    'ended' => ended, 'siteUrl' => String.isBlank(site) ? null : site + '?view=event&id=' + e.Id
+                    'ended' => ended, 'siteUrl' => String.isBlank(site) ? null : site + '?view=event&id=' + e.Id,
+                    'phase' => AssemvoLifecycleService.phase(e, now), 'virtual' => AssemvoMeetingService.isVirtual(e),
+                    'cancellationReason' => e.Cancellation_Reason__c, 'meetingProvider' => activeProvider()
                 },
                 'kpis' => new Map<String, Object>{
                     'capacity' => e.Capacity__c, 'registered' => registered, 'attended' => attended, 'pending' => pending, 'cancelled' => cancelled,
@@ -238,16 +315,124 @@ public with sharing class AssemvoStaffController {
         }
     }
 
+    /** Draft, Published, On Hold or Completed. Publishing a virtual event creates its meeting link first. */
     @AuraEnabled
-    public static void setStatus(Id eventId, String status) {
+    public static String setStatus(Id eventId, String status) {
         try {
-            if (!new Set<String>{ 'Draft', 'Published', 'Closed', 'Cancelled' }.contains(status)) {
-                throw err('Unknown status.');
+            String link;
+            if (status == 'Published') {
+                link = AssemvoMeetingService.ensureMeetingLink(eventId);
             }
-            Database.update(new Assemvo_Event__c(Id = eventId, Status__c = status), AccessLevel.USER_MODE);
+            AssemvoLifecycleService.setStatus(eventId, status);
+            return link;
         } catch (Exception e) {
             throw fail(e);
         }
+    }
+
+    @AuraEnabled
+    public static void reschedule(Id eventId, Datetime newStart, Datetime newEnd, Boolean moveSessions, Boolean notifyRegistrants) {
+        try {
+            AssemvoLifecycleService.reschedule(eventId, newStart, newEnd, moveSessions == true, notifyRegistrants == true);
+        } catch (Exception e) {
+            throw fail(e);
+        }
+    }
+
+    @AuraEnabled
+    public static void cancelEvent(Id eventId, String reason, Boolean refundAndNotify) {
+        try {
+            AssemvoLifecycleService.cancelEvent(eventId, reason, refundAndNotify == true);
+        } catch (Exception e) {
+            throw fail(e);
+        }
+    }
+
+    @AuraEnabled
+    public static String createMeetingLink(Id eventId) {
+        try {
+            String link = AssemvoMeetingService.ensureMeetingLink(eventId);
+            if (link == null) {
+                throw err('No active meeting provider. Set one up in Meeting settings, or paste a link in the event details.');
+            }
+            return link;
+        } catch (Exception e) {
+            throw fail(e);
+        }
+    }
+
+    // ---------- meeting provider settings (plug and play) ----------
+
+    /** Settings without secrets: the secret and private key are only reported as set or not set. */
+    @AuraEnabled
+    public static Map<String, Object> getMeetingSettings() {
+        try {
+            Assemvo_Meeting_Config__c c = AssemvoMeetingService.config();
+            if (c == null) {
+                return new Map<String, Object>{ 'provider' => 'Manual link', 'active' => false };
+            }
+            return new Map<String, Object>{
+                'provider' => c.Provider__c, 'active' => c.Active__c, 'accountId' => c.Account_Id__c, 'tenantId' => c.Tenant_Id__c,
+                'clientId' => c.Client_Id__c, 'organizer' => c.Organizer__c, 'serviceAccountEmail' => c.Service_Account_Email__c,
+                'hasSecret' => String.isNotBlank(c.Client_Secret__c), 'hasKey' => String.isNotBlank(c.Private_Key__c),
+                'lastTestResult' => c.Last_Test_Result__c, 'lastTested' => c.Last_Tested__c
+            };
+        } catch (Exception e) {
+            throw fail(e);
+        }
+    }
+
+    @AuraEnabled
+    public static void saveMeetingSettings(String settingsJson) {
+        try {
+            Map<String, Object> m = (Map<String, Object>) JSON.deserializeUntyped(settingsJson);
+            Assemvo_Meeting_Config__c c = AssemvoMeetingService.config();
+            if (c == null) {
+                c = new Assemvo_Meeting_Config__c(Name = 'Default');
+            }
+            c.Provider__c = (String) m.get('provider');
+            c.Active__c = m.get('active') == true && c.Provider__c != 'Manual link';
+            c.Account_Id__c = (String) m.get('accountId');
+            c.Tenant_Id__c = (String) m.get('tenantId');
+            c.Client_Id__c = (String) m.get('clientId');
+            c.Organizer__c = (String) m.get('organizer');
+            c.Service_Account_Email__c = (String) m.get('serviceAccountEmail');
+            if (String.isNotBlank((String) m.get('clientSecret'))) {
+                c.Client_Secret__c = (String) m.get('clientSecret');
+            }
+            if (String.isNotBlank((String) m.get('privateKey'))) {
+                c.Private_Key__c = (String) m.get('privateKey');
+            }
+            Database.upsert(c, AccessLevel.USER_MODE);
+        } catch (Exception e) {
+            throw fail(e);
+        }
+    }
+
+    @AuraEnabled
+    public static String testMeetingSettings() {
+        Assemvo_Meeting_Config__c c = AssemvoMeetingService.config();
+        String result;
+        try {
+            AssemvoMeetingProvider p = c == null ? null : AssemvoMeetingService.providerFor(c.Provider__c);
+            if (p == null) {
+                throw err('Choose Zoom, Microsoft Teams or Google Meet and save the keys first.');
+            }
+            result = p.testConnection(c);
+        } catch (Exception e) {
+            result = 'Failed: ' + e.getMessage();
+        }
+        if (c != null) {
+            c.Last_Test_Result__c = result.left(255);
+            c.Last_Tested__c = System.now();
+            update c;
+        }
+        return result;
+    }
+
+    private static String activeProvider() {
+        Assemvo_Meeting_Config__c c = AssemvoMeetingService.config();
+        return c != null && c.Active__c ? c.Provider__c : null;
     }
 
     /** QR outline for an attendee (shown in the 360 view so staff can resend or print it). */
@@ -301,6 +486,6 @@ public with sharing class AssemvoStaffController {
         if (e instanceof AuraHandledException) {
             return (AuraHandledException) e;
         }
-        return err(e instanceof AssemvoRegistrationService.AssemvoException ? e.getMessage() : e.getTypeName() + ': ' + e.getMessage());
+        return err((e instanceof AssemvoRegistrationService.AssemvoException || e instanceof AssemvoLifecycleService.LifecycleException || e instanceof AssemvoMeetingService.MeetingException) ? e.getMessage() : e.getTypeName() + ': ' + e.getMessage());
     }
 }

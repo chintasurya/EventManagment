@@ -129,8 +129,8 @@ private class AssemvoStaffTests {
         AssemvoStaffController.setAttendance(reg.Id, false);
         Assert.isFalse([SELECT Attended__c FROM Assemvo_Registration__c WHERE Id = :reg.Id].Attended__c);
         Assert.areEqual(1, AssemvoStaffController.inviteWaitlist(ev().Id));
-        AssemvoStaffController.setStatus(ev().Id, 'Closed');
-        Assert.areEqual('Closed', [SELECT Status__c FROM Assemvo_Event__c].Status__c);
+        AssemvoStaffController.setStatus(ev().Id, 'On Hold');
+        Assert.areEqual('On Hold', [SELECT Status__c FROM Assemvo_Event__c].Status__c);
         Assert.isFalse(AssemvoStaffController.getQr(reg.Id).isEmpty());
         try {
             AssemvoStaffController.setStatus(ev().Id, 'Bogus');
@@ -171,10 +171,14 @@ private class AssemvoStaffTests {
     @IsTest
     static void scheduleNoShowJobOnce() {
         Test.startTest();
+        // The org may already run the real job; remove it inside the test (rolled back afterwards).
+        for (CronTrigger ct : [SELECT Id FROM CronTrigger WHERE CronJobDetail.Name = :AssemvoNoShowJob.JOB_NAME]) {
+            System.abortJob(ct.Id);
+        }
         Boolean first = AssemvoNoShowJob.scheduleDaily();
         Boolean second = AssemvoNoShowJob.scheduleDaily();
         Test.stopTest();
-        Assert.isTrue(first || !second);
+        Assert.isTrue(first);
         Assert.isFalse(second);
     }
 }
