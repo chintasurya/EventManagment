@@ -80,8 +80,10 @@ const HOLD = Number(process.env.CAPTION_HOLD || 1800);
 let mouse = { x: W / 2, y: H / 2 };
 
 /** Caption bar at the bottom of the screen; null clears it. */
+// CAPTIONS=0 records without the caption bar (build.py adds subtitles that match the edit).
+const DRAW_CAPTIONS = process.env.CAPTIONS !== '0';
 async function caption(page, text, step) {
-  await page.evaluate(([t, s]) => {
+  if (DRAW_CAPTIONS) await page.evaluate(([t, s]) => {
     let c = document.getElementById('__cap');
     if (!t) { if (c) c.remove(); return; }
     if (!c) {

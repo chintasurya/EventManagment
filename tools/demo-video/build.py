@@ -16,16 +16,77 @@ import soundfile as sf
 HERE = os.path.dirname(os.path.abspath(__file__))
 TTS = os.path.join(HERE, '..', 'tts')
 WORK = os.path.join(HERE, 'build')
-OUT = os.path.join(HERE, 'out', 'Assemvo-end-to-end-narrated.mp4')
+EDIT = os.environ.get('EDIT', 'short')  # 'short' = the 2-minute cut below, 'full' = every scene
+OUT = os.path.join(HERE, 'out', 'Assemvo-AI-event-management-2min-4K.mp4' if EDIT == 'short' else 'Assemvo-end-to-end-narrated-4K.mp4')
 TAKES = ['staffA', 'patient', 'staffB']
 FPS = 30
 SR = 24000
 VOICE, VOICE_SPEED = 'af_heart', 1.06
-MAX_SPEED, MIN_SPEED, TR_SPEED = 4.5, 1.0, 2.5  # zoom transitions are recorded at 2.5 s and play in 1 s
+MAX_SPEED, MIN_SPEED, TR_SPEED = (7.0 if EDIT == 'short' else 4.5), 1.0, 2.5  # zoom transitions are recorded at 2.5 s and play in 1 s
 VW, VH = 3840, 2160
 STATIC_GAP, STATIC_OUT = 3.0, 0.6
 # Zooms to drop from the cut: (take, approximate start second). The theme zoom hid the Lightning dialog.
-CUT_ZOOMS = [('staffA', 143.5)]  # an unchanged screen for over 3 s plays in 0.6 s
+CUT_ZOOMS = []  # an unchanged screen for over 3 s plays in 0.6 s
+
+# The 2-minute cut. Each recorded line (matched by how it starts) is kept with a shorter spoken line,
+# merged (its picture plays fast, no voice) or dropped. Lines not listed are dropped.
+K, M = 'keep', 'merge'
+SHORT = [
+    ('Meet Assemvo', K, 'Meet Assemvo, the AI-powered event management app, built on Salesforce.'),
+    ('Event 360 opens on a live dashboard', K, 'Event 360 shows every event, with attendance, no-shows and revenue at a glance.'),
+    ('Assemvo is AI-powered', K, "AI Studio writes a daily briefing with Salesforce Prompt Builder,"),
+    ('The demand radar flags', K, 'flags sold-out events and expected no-shows,'),
+    ('The health awareness calendar', K, 'suggests new events for upcoming awareness days,'),
+    ('Write copy asks the AI copywriter', K, 'and writes the event page, email and social post in seconds.'),
+    ("Let's create a new event", K, 'Setting up a class takes a minute: date, venue and seats.'),
+    ('We save it as a draft', M, None),
+    ('First, a free community ticket', K, 'Add a free ticket and a paid one,'),
+    ('Then a $35 ticket', M, None),
+    ('Now add the instructor', K, 'then pick the instructor from an existing speaker profile.'),
+    ("She's the instructor for the whole class", M, None),
+    ('Her credentials and qualifications', K, 'Her credentials show on the website and in emails.'),
+    ('One click on Publish', K, "Publish, and it's live on the website."),
+    ('Open on website takes us', M, None),
+    ('Here it is, with the CPR artwork', M, None),
+    ('This is what people receive', K, 'Email invitations go out straight from Salesforce.'),
+    ('Patients can search, filter', K, 'Patients find the class on the website,'),
+    ('Searching for CPR shows', M, None),
+    ('Ana opens the new CPR class', M, None),
+    ('Ana picks the $35 ticket', K, 'pick a ticket and enter their details. No account needed.'),
+    ('She enters her details', M, None),
+    ('Her seat is held', M, None),
+    ('This secure payment page', K, 'They pay on a secure payment page,'),
+    ("She's booked!", M, None),
+    ('It shows how to get there, and the check-in QR', K, 'and get a check-in QR code right away, on screen and by email.'),
+    ('Ana arrives and shows the QR code', K, 'On event day, staff scan the QR code with any phone camera,'),
+    ('Staff scan it with any phone camera', M, None),
+    ('The link opens Event 360 and checks Ana in', K, 'and Ana is checked in. No app to install.'),
+    ('Or check people in from the attendee list', K, 'Staff can also check people in with one click,'),
+    ('Attendance updates live', K, 'and attendance updates live.'),
+    ('Once the end time passes', K, "After the class, anyone who didn't come is marked a no-show,"),
+    ('Send a friendly follow-up', K, 'and gets a friendly follow-up to book another date.'),
+    ('The follow-up is recorded', M, None),
+    ('The dashboard picks it all up', K, 'The dashboard tracks attendance across every event.'),
+    ('Assemvo, the AI-powered', K, 'Assemvo. AI-powered event management, from planning to follow-up, right inside Salesforce.'),
+]
+
+
+def apply_edit(scenes):
+    if EDIT != 'short':
+        return scenes
+    out, used = [], set()
+    for sc in scenes:
+        hit = next((r for r in SHORT if sc['text'].startswith(r[0])), None)
+        if not hit:
+            continue
+        used.add(hit[0])
+        sc['text'] = hit[2] if hit[1] == K else None
+        out.append(sc)
+    missing = [r[0] for r in SHORT if r[0] not in used]
+    if missing:
+        print('WARNING: lines not found in the recording:', missing)
+    return out
+
 
 SAY = [  # spoken forms
     (r'Event 360', 'Event three-sixty'),
@@ -100,6 +161,9 @@ def synth(scenes):
     from kokoro_onnx import Kokoro
     k = Kokoro(os.path.join(TTS, 'model.onnx'), os.path.join(TTS, 'voices.npz'))
     for i, sc in enumerate(scenes):
+        if not sc['text']:
+            sc['audio'], sc['dur'] = np.zeros(0, dtype=np.float32), 0.0
+            continue
         a, sr = k.create(spoken(sc['text']), voice=VOICE, speed=VOICE_SPEED, lang='en-us')
         assert sr == SR
         sc['audio'] = trim_silence(np.asarray(a, dtype=np.float32))
@@ -113,6 +177,8 @@ def plan(sc, last):
     tail = 0.9 if sc['kind'] == 'title' else 0.45
     if last:
         tail = 3.2
+    if not sc['text']:
+        lead = tail = 0.0
     T = lead + sc['dur'] + tail
     s, e = sc['start'], sc['end']
     cuts = [(a, b, 'tr') for a, b in sc['zooms']] + [(a, b, 'cut') for a, b in sc['cut']]
@@ -195,8 +261,10 @@ def render(i, sc, total):
     if i == total - 1:
         d = sum((b - a) / sp for a, b, sp in sc['pieces']) + sc['pad']
         post += f',fade=t=out:st={max(0, d - 1.4):.3f}:d=1.4'
-    chains.append(''.join(labels) + post + ',format=yuv420p[v]')
-    sh(f'ffmpeg -loglevel error -y -f concat -safe 0 -i "{src}" -filter_complex "{";".join(chains)}" '
+    cap = sc.get('cap')
+    chains.append(''.join(labels) + post + (',format=yuv420p[b];[b][1:v]overlay=0:0,format=yuv420p[v]' if cap else ',format=yuv420p[v]'))
+    capin = f' -i "{cap}"' if cap else ''
+    sh(f'ffmpeg -loglevel error -y -f concat -safe 0 -i "{src}"{capin} -filter_complex "{";".join(chains)}" '
        f'-map "[v]" -c:v libx264 -preset fast -crf 19 -r {FPS} -threads 2 "{dst}"')
     frames = int(sh(f'ffprobe -v error -select_streams v:0 -count_packets -show_entries stream=nb_read_packets -of csv=p=0 "{dst}"').strip())
     sc['file'], sc['out_dur'] = dst, frames / FPS
@@ -289,8 +357,15 @@ def loudness(path):
 def main():
     os.makedirs(WORK, exist_ok=True)
     os.makedirs(os.path.dirname(OUT), exist_ok=True)
-    scenes = [s for t in TAKES for s in scenes_for(t)]
-    print(f'{len(scenes)} scenes')
+    scenes = apply_edit([s for t in TAKES for s in scenes_for(t)])
+    print(f'{len(scenes)} scenes ({EDIT})')
+    caps = []
+    for i, sc in enumerate(scenes):
+        if sc['text'] and sc['kind'] != 'title':
+            sc['cap'] = os.path.join(WORK, f'cap-{i:03d}.png')
+            caps.append({'file': sc['cap'], 'text': sc['text']})
+    json.dump(caps, open(os.path.join(WORK, 'caps.json'), 'w'))
+    sh(f'cd "{HERE}" && node caps.js "{os.path.join(WORK, "caps.json")}"')
     print('Voice...')
     synth(scenes)
     for i, sc in enumerate(scenes):

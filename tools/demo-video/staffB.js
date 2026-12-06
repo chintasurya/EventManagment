@@ -117,8 +117,8 @@ const code = first => O.query(`SELECT Check_In_Code__c FROM Assemvo_Registration
     await L.sleep(3000);
   }
   await L.caption(p, null);
-  await L.titleCard(p, 'One place for the whole event', 'Create, publish and invite in Salesforce. Patients book on the website. Staff check in with QR codes, close out and follow up', 4500,
-    'Assemvo. One place for the whole event, from setup to follow-up, right inside Salesforce.');
+  await L.titleCard(p, 'Assemvo: AI-powered event management', 'Plan with AI, publish and invite in Salesforce, book on the website, check in with QR codes, close out and follow up', 4500,
+    'Assemvo, the AI-powered event management app. One place for the whole event, from planning to follow-up, right inside Salesforce.');
   await L.saveTimeline('staffB');
   await ctx.close();
   await b.close();

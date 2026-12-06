@@ -24,8 +24,8 @@ const SITE = 'https://orgfarm-0054ddc238-dev-ed.develop.my.site.com/events/';
   await p.goto(front, { waitUntil: 'domcontentloaded', timeout: 120000 });
   await p.locator('button[title="App Launcher"]').waitFor({ timeout: 120000 });
   await L.sleep(4000);
-  await L.titleCard(p, 'One event, end to end', 'Set up in Salesforce, register on the website, check in with QR codes, track attendance and follow up', 4200,
-    "Here's how Assemvo runs an event from start to finish. Staff set it up in Salesforce, patients register online, and the team checks people in, tracks attendance, and follows up.");
+  await L.titleCard(p, 'Assemvo: AI-powered event management', 'Plan with AI, set up in Salesforce, register on the website, check in with QR codes, track attendance and follow up', 4200,
+    "Meet Assemvo, an AI-powered event management app, built on Salesforce. Here's how it runs an event from start to finish: AI helps plan it, staff set it up, patients register online, and the team checks people in, tracks attendance, and follows up.");
 
   // 1. Open the app
   await L.caption(p, 'Staff start in Salesforce. Open the App Launcher and choose the Assemvo app.');
@@ -49,6 +49,28 @@ const SITE = 'https://orgfarm-0054ddc238-dev-ed.develop.my.site.com/events/';
   await L.hover(p, p.getByText('Upcoming', { exact: true }).first(), 900);
   await L.zoom(p, p.locator('.ptiles.four'), { hold: 2600 });
   await L.hover(p, p.getByText('Registrations, last 30 days'), 1800);
+
+  // AI Studio
+  await L.caption(p, "Assemvo is AI-powered. AI Studio opens with today's briefing, written by Salesforce Prompt Builder from live bookings.");
+  await L.click(p, p.getByRole('button', { name: 'AI Studio', exact: true }), { after: 800 });
+  await p.getByText('Briefing written by Salesforce Prompt Builder').waitFor({ timeout: 90000 }).catch(() => {});
+  await L.sleep(800);
+  await L.zoom(p, p.locator('.hero').first(), { hold: 3200, max: 1.5 });
+  await L.caption(p, 'The demand radar flags sold-out events, full sessions, fast sellers and expected no-shows, each with a one-click fix.');
+  await L.hover(p, p.locator('.signal').first(), 600);
+  await L.zoom(p, p.locator('.signal').first(), { hold: 2600, max: 1.9 });
+  await L.caption(p, 'The health awareness calendar suggests new events for upcoming awareness days, scored on how similar events filled.');
+  await L.hover(p, p.locator('.idea').first(), 800);
+  await L.zoom(p, p.locator('.idea').first(), { hold: 2600, max: 1.9 });
+  await L.caption(p, 'Write copy asks the AI copywriter for a headline, event page text, an email and a social post, in the tone you choose.');
+  await L.click(p, p.locator('.idea').first().getByRole('button', { name: 'Write copy' }), { after: 600 });
+  await p.locator('.copybody').getByText('Headline', { exact: true }).waitFor({ timeout: 90000 });
+  await L.sleep(1200);
+  await L.zoom(p, p.locator('.copybody .field').first(), { hold: 3200, max: 1.7 });
+  await L.scroll(p, 300, 1200);
+  await L.caption(p, "One click turns it into a draft event. Now let's set up a CPR class ourselves.");
+  await L.hover(p, p.getByRole('button', { name: 'Create draft with this copy' }), 1500);
+  await L.click(p, p.getByRole('button', { name: 'Close', exact: true }), { after: 800 });
   await L.click(p, p.getByRole('button', { name: 'Events', exact: true }));
   await L.caption(p, 'The Events view lists every class, event and conference, with its status and seats.');
   await L.sleep(3500);
