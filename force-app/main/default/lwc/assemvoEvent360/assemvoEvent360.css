@@ -117,3 +117,4 @@ h2 { font-size: 20px; font-weight: 700; }
 .testres.bad { color: #b42318; }
 @media (max-width: 1100px) { .ptiles { grid-template-columns: repeat(3, 1fr); } .charts { grid-template-columns: 1fr; } }
 @media (max-width: 760px) { .ptiles, .ptiles.four { grid-template-columns: repeat(2, 1fr); } .sgrid { grid-template-columns: 1fr; } }
+.imain .aud { margin-left: 8px; }

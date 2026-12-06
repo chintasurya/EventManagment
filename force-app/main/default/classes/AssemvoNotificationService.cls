@@ -114,17 +114,24 @@ public without sharing class AssemvoNotificationService {
     public static String invitationHtml(Assemvo_Event__c e, String note) {
         AssemvoTheme.Theme t = AssemvoTheme.forEvent(e);
         String link = baseUrl(null) + '?view=event&id=' + e.Id;
-        Decimal minPrice;
+        Boolean hasFree = false;
+        Set<Decimal> paid = new Set<Decimal>();
+        Decimal minPaid;
         for (Assemvo_Ticket_Type__c tt : e.Ticket_Types__r) {
-            if (tt.Price__c != null && (minPrice == null || tt.Price__c < minPrice)) {
-                minPrice = tt.Price__c;
+            if (tt.Price__c == null || tt.Price__c == 0) {
+                hasFree = true;
+            } else {
+                paid.add(tt.Price__c);
+                minPaid = minPaid == null || tt.Price__c < minPaid ? tt.Price__c : minPaid;
             }
         }
+        String paidText = minPaid == null ? null : (paid.size() > 1 ? 'from ' : '') + money(minPaid);
+        String priceText = paidText == null ? 'Free' : (hasFree ? 'Free, or ' + paidText : paidText.capitalize());
         List<String> rows = new List<String>{
             infoRow('Date', esc(dateText(e.Start__c, e.End__c))),
             infoRow('Time', esc(timeText(e.Start__c, e.End__c))),
             infoRow('Where', esc(whereText(e))),
-            infoRow('Price', minPrice == null || minPrice == 0 ? 'Free' : 'From ' + esc(money(minPrice)))
+            infoRow('Price', esc(priceText))
         };
         if (e.Capacity__c != null && e.Seats_Available__c != null && e.Seats_Available__c > 0 && e.Seats_Available__c <= 25) {
             rows.add(infoRow('Seats', '<b style="color:' + t.color + '">Only ' + e.Seats_Available__c.intValue() + ' left</b>'));

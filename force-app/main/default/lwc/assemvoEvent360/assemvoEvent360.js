@@ -30,7 +30,7 @@ const PHASE_COLORS = {
 };
 const PROVIDERS = ['Manual link', 'Zoom', 'Microsoft Teams', 'Google Meet'];
 const ATTENDEE_FILTERS = ['All', 'Checked in', 'Not checked in', 'Pending payment', 'Cancelled'];
-const EVENT_FIELDS = ['Name', 'Type__c', 'Format__c', 'Status__c', 'Start__c', 'End__c', 'Venue__c', 'Capacity__c', 'Summary__c', 'Description__c',
+const EVENT_FIELDS = ['Name', 'Type__c', 'Format__c', 'Status__c', 'Start__c', 'End__c', 'Venue__c', 'Address__c', 'Capacity__c', 'Theme__c', 'Summary__c', 'Description__c',
     'Registration_Opens__c', 'Registration_Closes__c', 'Online_Join_Link__c', 'Waitlist_Enabled__c', 'Image_URL__c', 'Payment_Gateway__c', 'Business_Unit__c'];
 const SESSION_FIELDS = ['Name', 'Start__c', 'End__c', 'Room__c', 'Track__c', 'Capacity__c', 'CME_Credits__c', 'Online_Join_Link__c', 'Abstract__c'];
 const TICKET_FIELDS = ['Name', 'Price__c', 'Audience__c', 'Active__c', 'Sort_Order__c'];

@@ -317,7 +317,7 @@
                                             </lightning-record-edit-form>
                                         </template>
                                         <template lwc:else>
-                                            <div class="imain"><b>{t.name}</b> <span class="muted small">{t.audience}</span><div class="small">{t.priceLabel} · {t.sold} sold · {t.activeLabel}</div></div>
+                                            <div class="imain"><b>{t.name}</b><span class="muted small aud">{t.audience}</span><div class="small">{t.priceLabel} · {t.sold} sold · {t.activeLabel}</div></div>
                                             <div class="iact">
                                                 <lightning-button-icon icon-name="utility:edit" alternative-text="Edit ticket" data-id={t.id} onclick={editTicket}></lightning-button-icon>
                                                 <lightning-button-icon icon-name="utility:delete" alternative-text="Delete ticket" data-id={t.id} onclick={deleteTicket}></lightning-button-icon>

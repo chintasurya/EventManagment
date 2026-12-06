@@ -56,12 +56,23 @@ private class AssemvoThemeTests {
     }
 
     @IsTest
+    static void invitationPriceCoversFreeAndPaidTickets() {
+        Assemvo_Event__c cpr = ev('CPR and First Aid Hands-on Class');
+        insert new List<Assemvo_Ticket_Type__c>{
+            new Assemvo_Ticket_Type__c(Name = 'Community', Event__c = cpr.Id, Price__c = 0, Active__c = true),
+            new Assemvo_Ticket_Type__c(Name = 'Card', Event__c = cpr.Id, Price__c = 40, Active__c = true)
+        };
+        String html = AssemvoNotificationService.invitationHtml(ev('CPR and First Aid Hands-on Class'), null);
+        Assert.isTrue(html.contains('Free, or from $25.00'), 'Free plus several paid prices');
+    }
+
+    @IsTest
     static void invitationHasArtworkDetailsAndRegisterButton() {
         Assemvo_Event__c cpr = ev('CPR and First Aid Hands-on Class');
         String html = AssemvoNotificationService.invitationHtml(cpr, 'See you there');
         Assert.isTrue(html.contains('Register now'));
         Assert.isTrue(html.contains('?view=event&amp;id=' + cpr.Id) || html.contains('?view=event&id=' + cpr.Id), 'Register links to the event page');
-        Assert.isTrue(html.contains('From $25.00'));
+        Assert.isTrue(html.contains('$25.00') && !html.contains('From $25.00'), 'One paid price is shown as is');
         Assert.isTrue(html.contains('Only 20 left'));
         Assert.isTrue(html.contains('Hands-only CPR practice'));
         Assert.isTrue(html.contains('#b3122d'), 'CPR color');

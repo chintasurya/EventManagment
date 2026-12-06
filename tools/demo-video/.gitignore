@@ -1,0 +1,7 @@
+rec-*/
+*.png
+event.json
+patient.json
+trim-*.txt
+tmp.apex
+state.json
