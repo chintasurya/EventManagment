@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<CustomField xmlns="http://soap.sforce.com/2006/04/metadata">
+    <fullName>Qualifications__c</fullName>
+    <label>Qualifications</label>
+    <inlineHelpText>Board certifications, degrees, licenses and instructor certifications. One per line; shown as a list on the website.</inlineHelpText>
+    <type>LongTextArea</type>
+    <length>2000</length>
+    <visibleLines>4</visibleLines>
+</CustomField>

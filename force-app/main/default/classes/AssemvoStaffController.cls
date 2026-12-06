@@ -167,13 +167,7 @@ public with sharing class AssemvoStaffController {
                 refunded = ar.get('ref') == null ? 0 : (Decimal) ar.get('ref');
             }
 
-            Map<Id, List<String>> speakers = new Map<Id, List<String>>();
-            for (Assemvo_Session_Speaker__c ss : [SELECT Session__c, Speaker__r.Name FROM Assemvo_Session_Speaker__c WHERE Session__r.Event__c = :eventId]) {
-                if (!speakers.containsKey(ss.Session__c)) {
-                    speakers.put(ss.Session__c, new List<String>());
-                }
-                speakers.get(ss.Session__c).add(ss.Speaker__r.Name);
-            }
+            Map<Id, String> speakers = AssemvoSpeakers.namesBySession(eventId);
             List<Map<String, Object>> sessions = new List<Map<String, Object>>();
             for (Assemvo_Session__c s : [
                 SELECT Id, Name, Start__c, End__c, Room__c, Capacity__c, Seats_Taken__c, Seats_Available__c, CME_Credits__c, Track__c, Track__r.Name, Track__r.Color__c
@@ -183,7 +177,7 @@ public with sharing class AssemvoStaffController {
                     'id' => s.Id, 'name' => s.Name, 'start' => s.Start__c, 'end' => s.End__c, 'room' => s.Room__c, 'capacity' => s.Capacity__c,
                     'taken' => s.Seats_Taken__c == null ? 0 : s.Seats_Taken__c, 'available' => s.Capacity__c == null ? null : s.Seats_Available__c,
                     'cme' => s.CME_Credits__c, 'track' => s.Track__r.Name, 'trackColor' => s.Track__r.Color__c,
-                    'speakers' => speakers.containsKey(s.Id) ? String.join(speakers.get(s.Id), ', ') : null
+                    'speakers' => speakers.get(s.Id)
                 });
             }
 
@@ -221,7 +215,8 @@ public with sharing class AssemvoStaffController {
                     'notYetCheckedIn' => registered - attended, 'noShows' => ended ? registered - attended : null, 'noShowEmailsSent' => noShowSent,
                     'waitlist' => waiting, 'revenue' => revenue - refunded, 'refunded' => refunded, 'held' => e.Seats_Held__c
                 },
-                'attendees' => attendees, 'sessions' => sessions, 'tickets' => tickets, 'waitlist' => waitlist
+                'attendees' => attendees, 'sessions' => sessions, 'tickets' => tickets, 'waitlist' => waitlist,
+                'speakers' => AssemvoSpeakers.forEvent(eventId, true)
             };
         } catch (Exception ex) {
             throw fail(ex);
@@ -287,6 +282,30 @@ public with sharing class AssemvoStaffController {
         try {
             Assemvo_Registration__c r = [SELECT Id FROM Assemvo_Registration__c WHERE Id = :registrationId];
             AssemvoRegistrationService.cancelById(r.Id, AssemvoConfig.siteUrl());
+        } catch (Exception e) {
+            throw fail(e);
+        }
+    }
+
+    /** Adds an existing speaker to the event (sessionId blank) or to one of its sessions. */
+    @AuraEnabled
+    public static Id addSpeaker(Id eventId, Id speakerId, Id sessionId, String role) {
+        try {
+            return AssemvoSpeakers.link(eventId, speakerId, sessionId, role);
+        } catch (AssemvoSpeakers.SpeakerException e) {
+            throw err(e.getMessage());
+        } catch (Exception e) {
+            throw fail(e);
+        }
+    }
+
+    /** Removes a speaker from the event or a session. The speaker's profile is kept for other events. */
+    @AuraEnabled
+    public static void removeSpeaker(Id linkId) {
+        try {
+            AssemvoSpeakers.unlink(linkId);
+        } catch (AssemvoSpeakers.SpeakerException e) {
+            throw err(e.getMessage());
         } catch (Exception e) {
             throw fail(e);
         }

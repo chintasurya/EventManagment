@@ -34,6 +34,46 @@
         <div class="cols" style={themeVars}>
             <div class="main">
                 <template lwc:if={ev.description}><div class="desc"><h2>About this {typeWord}</h2><lightning-formatted-rich-text value={ev.description}></lightning-formatted-rich-text></div></template>
+                <template lwc:if={hasSpeakers}>
+                    <div class="spks">
+                        <h2>{speakersHeading}</h2>
+                        <div class="spk-grid">
+                            <template for:each={speakerCards} for:item="p">
+                                <div key={p.id} class="spk">
+                                    <div class="spk-top">
+                                        <div class="av">
+                                            <template lwc:if={p.photoUrl}><img src={p.photoUrl} alt={p.name}/></template>
+                                            <template lwc:else><span>{p.initials}</span></template>
+                                        </div>
+                                        <div class="spk-id">
+                                            <b>{p.displayName}</b>
+                                            <template lwc:if={p.headline}><span class="spk-head">{p.headline}</span></template>
+                                            <template lwc:if={p.specialty}><span class="spk-spec">{p.specialty}</span></template>
+                                            <span class="spk-roles"><template for:each={p.roles} for:item="r"><i key={r}>{r}</i></template></span>
+                                        </div>
+                                    </div>
+                                    <template lwc:if={p.sessionText}><div class="spk-ses">{p.sessionText}</div></template>
+                                    <template lwc:if={p.hasProfile}>
+                                        <button class="spk-more" data-id={p.id} onclick={toggleSpeaker} aria-expanded={p.open}>{p.moreLabel}</button>
+                                        <template lwc:if={p.open}>
+                                            <div class="spk-profile">
+                                                <template lwc:if={p.bio}><p>{p.bio}</p></template>
+                                                <template lwc:if={p.hasQuals}>
+                                                    <div class="spk-lab">Qualifications</div>
+                                                    <ul><template for:each={p.qualifications} for:item="q"><li key={q}>{q}</li></template></ul>
+                                                </template>
+                                                <template lwc:if={p.disclosure}>
+                                                    <div class="spk-lab">Disclosure</div>
+                                                    <p class="spk-disc">{p.disclosure}</p>
+                                                </template>
+                                            </div>
+                                        </template>
+                                    </template>
+                                </div>
+                            </template>
+                        </div>
+                    </div>
+                </template>
                 <template lwc:if={ev.address}>
                     <div class="loc">
                         <div class="pin"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 22s7-7.2 7-12a7 7 0 1 0-14 0c0 4.8 7 12 7 12z" fill="currentColor"/><circle cx="12" cy="10" r="2.6" fill="#fff"/></svg></div>

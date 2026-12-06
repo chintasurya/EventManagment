@@ -292,6 +292,43 @@
                             <template lwc:else><p class="muted empty">No sessions. Classes and simple events don't need any; conferences do.</p></template>
                         </lightning-tab>
 
+                        <lightning-tab label={speakersTabLabel} value="speakers" onactive={handleTab}>
+                            <div class="toolbar">
+                                <lightning-button label="Add speaker" icon-name="utility:add" onclick={openAddSpeaker}></lightning-button>
+                                <span class="muted small">{speakerHint}</span>
+                            </div>
+                            <template lwc:if={hasSpeakers}>
+                                <div class="people">
+                                    <template for:each={speakers} for:item="p">
+                                        <div key={p.id} class="person spk">
+                                            <div class="av" style={p.avStyle}>
+                                                <template lwc:if={p.photoUrl}><img src={p.photoUrl} alt=""/></template>
+                                                <template lwc:else>{p.initials}</template>
+                                            </div>
+                                            <div class="pmain">
+                                                <b>{p.displayName}</b>
+                                                <template for:each={p.roles} for:item="r"><span key={r} class="pill role">{r}</span></template>
+                                                <template lwc:if={p.needsDisclosure}><span class="pill s-noshow">Disclosure needed for CME</span></template>
+                                                <template lwc:if={p.headline}><div class="muted small">{p.headline}</div></template>
+                                                <template lwc:if={p.qualText}><div class="small qual">{p.qualText}</div></template>
+                                                <template lwc:if={p.email}><div class="muted small">{p.email}</div></template>
+                                                <div class="links">
+                                                    <template for:each={p.links} for:item="l">
+                                                        <lightning-pill key={l.linkId} label={l.label} data-id={l.linkId} onremove={removeSpeakerLink}></lightning-pill>
+                                                    </template>
+                                                </div>
+                                            </div>
+                                            <div class="pact">
+                                                <lightning-button label="Add to" icon-name="utility:add" data-id={p.id} onclick={openAddSpeakerFor}></lightning-button>
+                                                <lightning-button-icon icon-name="utility:edit" alternative-text="Edit speaker profile" data-id={p.id} onclick={editSpeakerProfile}></lightning-button-icon>
+                                            </div>
+                                        </div>
+                                    </template>
+                                </div>
+                            </template>
+                            <template lwc:else><p class="muted empty">No speakers yet. Add the instructor, keynote or session speakers with their credentials and qualifications; they appear on the website and in emails.</p></template>
+                        </lightning-tab>
+
                         <lightning-tab label="Tickets" value="tickets" onactive={handleTab}>
                             <div class="toolbar"><lightning-button label="Add ticket type" icon-name="utility:add" onclick={addTicket}></lightning-button></div>
                             <template lwc:if={addingTicket}>
@@ -370,6 +407,40 @@
         </template>
 
         <!-- Email invitation -->
+        <template lwc:if={speakerOpen}>
+            <section role="dialog" aria-modal="true" class="slds-modal slds-fade-in-open slds-modal_medium">
+                <div class="slds-modal__container">
+                    <header class="slds-modal__header"><h2 class="slds-text-heading_medium">{speakerTitle}</h2></header>
+                    <div class="slds-modal__content slds-p-around_medium">
+                        <template lwc:if={speakerAdding}>
+                            <div class="grid">
+                                <lightning-combobox label="Role" value={speakerForm.role} options={speakerRoleOptions} data-field="role" onchange={handleSpeakerForm}></lightning-combobox>
+                                <lightning-combobox label="Speaks at" value={speakerForm.sessionId} options={speakerSessionOptions} data-field="sessionId" onchange={handleSpeakerForm}></lightning-combobox>
+                            </div>
+                            <template lwc:if={speakerNeedsPerson}>
+                                <lightning-radio-group class="mode" label="Speaker" type="button" value={speakerForm.mode} options={speakerModeOptions} data-field="mode" onchange={handleSpeakerForm}></lightning-radio-group>
+                                <template lwc:if={speakerExisting}>
+                                    <lightning-record-picker label="Find a speaker" placeholder="Search by name" object-api-name="Assemvo_Speaker__c"
+                                        display-info={speakerDisplayInfo} matching-info={speakerMatchingInfo} onchange={handleSpeakerPick}></lightning-record-picker>
+                                </template>
+                            </template>
+                            <template lwc:else><p class="muted">Adding <b>{speakerFor.displayName}</b>.</p></template>
+                        </template>
+                        <template lwc:if={speakerShowsProfileForm}>
+                            <lightning-record-edit-form class="spkform" object-api-name="Assemvo_Speaker__c" record-id={speakerEditId} onsuccess={handleSpeakerSaved} onerror={handleFormError}>
+                                <div class="grid">
+                                    <template for:each={speakerFields} for:item="f"><lightning-input-field key={f} field-name={f}></lightning-input-field></template>
+                                </div>
+                                <button type="submit" class="hidden"></button>
+                            </lightning-record-edit-form>
+                        </template>
+                    </div>
+                    <footer class="slds-modal__footer"><lightning-button label="Cancel" onclick={closeSpeaker}></lightning-button> <lightning-button variant="brand" label="Save" onclick={saveSpeaker} disabled={busy}></lightning-button></footer>
+                </div>
+            </section>
+            <div class="slds-backdrop slds-backdrop_open"></div>
+        </template>
+
         <template lwc:if={inviteOpen}>
             <section role="dialog" aria-modal="true" class="slds-modal slds-fade-in-open slds-modal_small">
                 <div class="slds-modal__container">

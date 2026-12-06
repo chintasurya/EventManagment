@@ -17,6 +17,7 @@ export default class AssemvoEventDetail extends LightningElement {
     waitlistFor; // { sessionId, sessionName } or {} for the whole event
     activeDay;
     copied = false;
+    @track openSpeakers = {};
 
     connectedCallback() {
         this.load();
@@ -64,6 +65,33 @@ export default class AssemvoEventDetail extends LightningElement {
     get fillPct() { return Math.min(100, Math.round(((this.ev.capacity - Math.max(0, this.ev.available)) / this.ev.capacity) * 100)); }
     get fillStyle() { return `width:${this.fillPct}%`; }
     get fillText() { return `${this.fillPct}% booked of ${this.ev.capacity}`; }
+    get hasSpeakers() { return this.ev && this.ev.speakers && this.ev.speakers.length > 0; }
+    get speakersHeading() {
+        const n = this.hasSpeakers ? this.ev.speakers.length : 0;
+        if (this.ev.type === 'Class') return n > 1 ? 'Your instructors' : 'Your instructor';
+        if (this.ev.type === 'Conference') return 'Faculty and speakers';
+        return n > 1 ? 'Speakers' : 'Speaker';
+    }
+    get speakerCards() {
+        return (this.ev.speakers || []).map((p) => {
+            const open = !!this.openSpeakers[p.id];
+            const sessions = (p.sessions || []).map((s) => s.name);
+            const quals = p.qualifications || [];
+            return {
+                ...p,
+                open,
+                headline: [p.title, p.organization].filter(Boolean).join(', '),
+                sessionText: sessions.length ? `${sessions.length > 1 ? 'Sessions' : 'Session'}: ${sessions.join('; ')}` : '',
+                hasQuals: quals.length > 0,
+                hasProfile: !!(p.bio || quals.length || p.disclosure),
+                moreLabel: open ? 'Hide profile' : 'View profile and qualifications'
+            };
+        });
+    }
+    toggleSpeaker(e) {
+        const id = e.currentTarget.dataset.id;
+        this.openSpeakers = { ...this.openSpeakers, [id]: !this.openSpeakers[id] };
+    }
     get hasSessions() { return this.ev && this.ev.sessions && this.ev.sessions.length > 0; }
     get isFull() { return this.ev && this.ev.full; }
     get canRegister() { return this.ev && this.ev.registrationOpen && !this.ev.full; }

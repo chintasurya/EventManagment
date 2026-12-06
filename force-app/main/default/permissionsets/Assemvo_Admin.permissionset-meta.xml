@@ -20,6 +20,10 @@
     </objectPermissions>
     <objectPermissions>
         <allowCreate>true</allowCreate><allowDelete>true</allowDelete><allowEdit>true</allowEdit><allowRead>true</allowRead>
+        <modifyAllRecords>true</modifyAllRecords><object>Assemvo_Event_Speaker__c</object><viewAllRecords>true</viewAllRecords>
+    </objectPermissions>
+    <objectPermissions>
+        <allowCreate>true</allowCreate><allowDelete>true</allowDelete><allowEdit>true</allowEdit><allowRead>true</allowRead>
         <modifyAllRecords>true</modifyAllRecords><object>Assemvo_Session__c</object><viewAllRecords>true</viewAllRecords>
     </objectPermissions>
     <objectPermissions>
@@ -83,10 +87,18 @@
     <fieldPermissions><editable>true</editable><field>Assemvo_Event__c.Meeting_Id__c</field><readable>true</readable></fieldPermissions>
     <fieldPermissions><editable>true</editable><field>Assemvo_Event__c.No_Shows_Processed__c</field><readable>true</readable></fieldPermissions>
     <fieldPermissions><editable>true</editable><field>Assemvo_Track__c.Color__c</field><readable>true</readable></fieldPermissions>
+    <fieldPermissions><editable>true</editable><field>Assemvo_Speaker__c.Credentials__c</field><readable>true</readable></fieldPermissions>
     <fieldPermissions><editable>true</editable><field>Assemvo_Speaker__c.Title__c</field><readable>true</readable></fieldPermissions>
     <fieldPermissions><editable>true</editable><field>Assemvo_Speaker__c.Organization__c</field><readable>true</readable></fieldPermissions>
+    <fieldPermissions><editable>true</editable><field>Assemvo_Speaker__c.Specialty__c</field><readable>true</readable></fieldPermissions>
     <fieldPermissions><editable>true</editable><field>Assemvo_Speaker__c.Bio__c</field><readable>true</readable></fieldPermissions>
+    <fieldPermissions><editable>true</editable><field>Assemvo_Speaker__c.Qualifications__c</field><readable>true</readable></fieldPermissions>
+    <fieldPermissions><editable>true</editable><field>Assemvo_Speaker__c.Disclosure__c</field><readable>true</readable></fieldPermissions>
     <fieldPermissions><editable>true</editable><field>Assemvo_Speaker__c.Photo_URL__c</field><readable>true</readable></fieldPermissions>
+    <fieldPermissions><editable>true</editable><field>Assemvo_Speaker__c.Email__c</field><readable>true</readable></fieldPermissions>
+    <fieldPermissions><editable>true</editable><field>Assemvo_Event_Speaker__c.Speaker__c</field><readable>true</readable></fieldPermissions>
+    <fieldPermissions><editable>true</editable><field>Assemvo_Event_Speaker__c.Role__c</field><readable>true</readable></fieldPermissions>
+    <fieldPermissions><editable>true</editable><field>Assemvo_Event_Speaker__c.Sort_Order__c</field><readable>true</readable></fieldPermissions>
     <fieldPermissions><editable>true</editable><field>Assemvo_Session__c.Track__c</field><readable>true</readable></fieldPermissions>
     <fieldPermissions><editable>true</editable><field>Assemvo_Session__c.Room__c</field><readable>true</readable></fieldPermissions>
     <fieldPermissions><editable>true</editable><field>Assemvo_Session__c.Start__c</field><readable>true</readable></fieldPermissions>

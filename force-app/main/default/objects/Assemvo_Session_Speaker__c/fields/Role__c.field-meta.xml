@@ -5,7 +5,9 @@
     <type>Picklist</type>
     <valueSet><restricted>true</restricted><valueSetDefinition><sorted>false</sorted>
         <value><fullName>Speaker</fullName><default>true</default><label>Speaker</label></value>
+        <value><fullName>Keynote</fullName><default>false</default><label>Keynote</label></value>
         <value><fullName>Moderator</fullName><default>false</default><label>Moderator</label></value>
         <value><fullName>Panelist</fullName><default>false</default><label>Panelist</label></value>
+        <value><fullName>Instructor</fullName><default>false</default><label>Instructor</label></value>
     </valueSetDefinition></valueSet>
 </CustomField>

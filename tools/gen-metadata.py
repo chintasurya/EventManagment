@@ -44,11 +44,22 @@ SPEC = {
         ('Color__c', 'Color', {'type': 'Text', 'length': 7}),
     ], None),
     'Assemvo_Speaker__c': ('Speaker', 'Speakers', ('Speaker Name', 'Text'), [
+        ('Credentials__c', 'Credentials', {'type': 'Text', 'length': 80, 'help': 'Post-nominal letters shown after the name, e.g. MD, FACC or RN, BSN.'}),
         ('Title__c', 'Title', {'type': 'Text', 'length': 120}),
         ('Organization__c', 'Organization', {'type': 'Text', 'length': 120}),
+        ('Specialty__c', 'Specialty', {'type': 'Text', 'length': 120, 'help': 'Clinical or subject specialty, e.g. Interventional cardiology.'}),
         ('Bio__c', 'Bio', {'type': 'LongTextArea', 'length': 5000, 'lines': 4}),
+        ('Qualifications__c', 'Qualifications', {'type': 'LongTextArea', 'length': 2000, 'lines': 4, 'help': 'Board certifications, degrees, licenses and instructor certifications. One per line; shown as a list on the website.'}),
+        ('Disclosure__c', 'Disclosure', {'type': 'LongTextArea', 'length': 2000, 'lines': 3, 'help': 'Relevant financial relationships, shown to attendees. Required for sessions that award CME credit. Write "None" when there are none.'}),
         ('Photo_URL__c', 'Photo URL', {'type': 'Url'}),
+        ('Email__c', 'Email', {'type': 'Email', 'help': 'For staff only. Never shown on the website or in emails.'}),
     ], 'Custom15: People'),
+    'Assemvo_Event_Speaker__c': ('Event Speaker', 'Event Speakers', ('Event Speaker Number', 'AutoNumber'), [
+        ('Event__c', 'Event Program', {'type': 'MasterDetail', 'ref': 'Assemvo_Event__c', 'rel': 'Event_Speakers'}),
+        ('Speaker__c', 'Speaker', {'type': 'Lookup', 'ref': 'Assemvo_Speaker__c', 'rel': 'Event_Speakers'}),
+        ('Role__c', 'Role', pick('Speaker', 'Instructor', 'Keynote', 'Moderator', 'Panelist', 'Host')),
+        ('Sort_Order__c', 'Sort Order', {'type': 'Number', 'precision': 4, 'scale': 0}),
+    ], None),
     'Assemvo_Session__c': ('Session', 'Sessions', ('Session Title', 'Text'), [
         ('Event__c', 'Event Program', {'type': 'MasterDetail', 'ref': 'Assemvo_Event__c', 'rel': 'Sessions'}),
         ('Track__c', 'Track', {'type': 'Lookup', 'ref': 'Assemvo_Track__c', 'rel': 'Sessions'}),
@@ -66,7 +77,7 @@ SPEC = {
     'Assemvo_Session_Speaker__c': ('Session Speaker', 'Session Speakers', ('Session Speaker Number', 'AutoNumber'), [
         ('Session__c', 'Session', {'type': 'MasterDetail', 'ref': 'Assemvo_Session__c', 'rel': 'Session_Speakers'}),
         ('Speaker__c', 'Speaker', {'type': 'Lookup', 'ref': 'Assemvo_Speaker__c', 'rel': 'Session_Speakers'}),
-        ('Role__c', 'Role', pick('Speaker', 'Moderator', 'Panelist')),
+        ('Role__c', 'Role', pick('Speaker', 'Keynote', 'Moderator', 'Panelist', 'Instructor')),
     ], None),
     'Assemvo_Ticket_Type__c': ('Ticket Type', 'Ticket Types', ('Ticket Name', 'Text'), [
         ('Event__c', 'Event Program', {'type': 'MasterDetail', 'ref': 'Assemvo_Event__c', 'rel': 'Ticket_Types'}),
@@ -163,7 +174,7 @@ SPEC = {
 LIST_VIEWS = {
     'Assemvo_Event__c': ['NAME', 'Type__c', 'Format__c', 'Status__c', 'Start__c', 'Venue__c', 'Capacity__c', 'Seats_Taken__c', 'Seats_Available__c'],
     'Assemvo_Session__c': ['NAME', 'Event__c', 'Track__c', 'Start__c', 'Room__c', 'Capacity__c', 'Seats_Taken__c', 'Seats_Available__c'],
-    'Assemvo_Speaker__c': ['NAME', 'Title__c', 'Organization__c'],
+    'Assemvo_Speaker__c': ['NAME', 'Credentials__c', 'Title__c', 'Organization__c', 'Specialty__c'],
     'Assemvo_Registration__c': ['NAME', 'Event__c', 'First_Name__c', 'Last_Name__c', 'Email__c', 'Ticket_Type__c', 'Status__c', 'Attended__c', 'Amount__c', 'CREATED_DATE'],
     'Assemvo_Waitlist_Entry__c': ['NAME', 'Event__c', 'Session__c', 'First_Name__c', 'Last_Name__c', 'Email__c', 'Status__c', 'Invited_At__c', 'CREATED_DATE'],
     'Assemvo_Payment__c': ['NAME', 'Registration__c', 'Gateway__c', 'Amount__c', 'Status__c', 'Last4__c', 'Refunded_Amount__c', 'CREATED_DATE'],
@@ -232,7 +243,7 @@ def main():
     fields_for_perms = []
     for obj, (label, plural, (nlabel, ntype), fields, icon) in SPEC.items():
         base = os.path.join(ROOT, 'objects', obj)
-        name_field = f'<nameField><label>{nlabel}</label><type>{ntype}</type>' + ('<displayFormat>{0}</displayFormat>'.replace('{0}', {'Assemvo_Session_Speaker__c': 'SS-{0000}', 'Assemvo_Registration__c': 'REG-{00000}', 'Assemvo_Session_Registration__c': 'SR-{000000}', 'Assemvo_Waitlist_Entry__c': 'WL-{00000}', 'Assemvo_Payment__c': 'PAY-{00000}', 'Assemvo_Refund__c': 'RF-{00000}'}.get(obj, '{0}')) if ntype == 'AutoNumber' else '') + '</nameField>'
+        name_field = f'<nameField><label>{nlabel}</label><type>{ntype}</type>' + ('<displayFormat>{0}</displayFormat>'.replace('{0}', {'Assemvo_Session_Speaker__c': 'SS-{0000}', 'Assemvo_Event_Speaker__c': 'ES-{0000}', 'Assemvo_Registration__c': 'REG-{00000}', 'Assemvo_Session_Registration__c': 'SR-{000000}', 'Assemvo_Waitlist_Entry__c': 'WL-{00000}', 'Assemvo_Payment__c': 'PAY-{00000}', 'Assemvo_Refund__c': 'RF-{00000}'}.get(obj, '{0}')) if ntype == 'AutoNumber' else '') + '</nameField>'
         if ntype == 'AutoNumber':
             name_field = name_field.replace('</displayFormat>', '</displayFormat><startingNumber>1</startingNumber>')
         has_md = any(f['type'] == 'MasterDetail' for _, _, f in fields)

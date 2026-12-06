@@ -22,6 +22,8 @@ import createMeetingLink from '@salesforce/apex/AssemvoStaffController.createMee
 import getMeetingSettings from '@salesforce/apex/AssemvoStaffController.getMeetingSettings';
 import saveMeetingSettings from '@salesforce/apex/AssemvoStaffController.saveMeetingSettings';
 import testMeetingSettings from '@salesforce/apex/AssemvoStaffController.testMeetingSettings';
+import addSpeaker from '@salesforce/apex/AssemvoStaffController.addSpeaker';
+import removeSpeaker from '@salesforce/apex/AssemvoStaffController.removeSpeaker';
 
 const FILTERS = ['Upcoming', 'In progress', 'Completed', 'On hold', 'Cancelled', 'Draft', 'All'];
 // One color per lifecycle phase, used for list cards, pills, dashboard tiles and charts.
@@ -34,6 +36,9 @@ const EVENT_FIELDS = ['Name', 'Type__c', 'Format__c', 'Status__c', 'Start__c', '
     'Registration_Opens__c', 'Registration_Closes__c', 'Online_Join_Link__c', 'Waitlist_Enabled__c', 'Image_URL__c', 'Payment_Gateway__c', 'Business_Unit__c'];
 const SESSION_FIELDS = ['Name', 'Start__c', 'End__c', 'Room__c', 'Track__c', 'Capacity__c', 'CME_Credits__c', 'Online_Join_Link__c', 'Abstract__c'];
 const TICKET_FIELDS = ['Name', 'Price__c', 'Audience__c', 'Active__c', 'Sort_Order__c'];
+const SPEAKER_FIELDS = ['Name', 'Credentials__c', 'Title__c', 'Organization__c', 'Specialty__c', 'Email__c', 'Photo_URL__c', 'Bio__c', 'Qualifications__c', 'Disclosure__c'];
+const SPEAKER_ROLES = ['Speaker', 'Instructor', 'Keynote', 'Moderator', 'Panelist', 'Host'];
+const AVATAR_COLORS = ['#3b2a6b', '#0b5ea8', '#2d7d46', '#a3123f', '#b5543b', '#0e5a6e', '#6a1b6e'];
 
 /**
  * Event 360: one place for staff to see and run every event. Records live in Assemvo objects but
@@ -63,6 +68,13 @@ export default class AssemvoEvent360 extends LightningElement {
     eventFields = EVENT_FIELDS;
     sessionFields = SESSION_FIELDS;
     ticketFields = TICKET_FIELDS;
+    speakerFields = SPEAKER_FIELDS;
+    speakerOpen = false;
+    speakerEditId; // speaker record id when editing a profile
+    speakerFor; // existing speaker when adding them to another session
+    speakerForm = { mode: 'existing', role: 'Speaker', sessionId: '', speakerId: null };
+    speakerDisplayInfo = { primaryField: 'Name', additionalFields: ['Credentials__c'] };
+    speakerMatchingInfo = { primaryField: { fieldPath: 'Name' }, additionalFields: [{ fieldPath: 'Organization__c' }] };
     isPhone = FORM_FACTOR === 'Small';
     scanner;
     view = 'dashboard'; // 'dashboard' | 'events' | 'ai' | 'settings'
@@ -736,6 +748,114 @@ export default class AssemvoEvent360 extends LightningElement {
             await this.loadDetail();
         } catch (e) {
             this.toast('Could not send follow-ups', this.msg(e), 'error');
+        }
+    }
+
+    // ---------- speakers ----------
+
+    get speakers() {
+        const sessionsById = {};
+        (this.data ? this.data.sessions : []).forEach((s) => { sessionsById[s.id] = s; });
+        return (this.data && this.data.speakers ? this.data.speakers : []).map((p, i) => {
+            const links = [];
+            if (p.eventLinkId) links.push({ linkId: p.eventLinkId, label: `Whole ${this.typeWord} · ${p.eventRole}` });
+            (p.sessions || []).forEach((s) => links.push({ linkId: s.linkId, label: `${s.name} · ${s.role}` }));
+            const quals = p.qualifications || [];
+            return {
+                ...p,
+                links,
+                headline: [p.title, p.organization, p.specialty].filter(Boolean).join(' · '),
+                qualText: quals.length ? quals.slice(0, 3).join(' · ') + (quals.length > 3 ? ` +${quals.length - 3} more` : '') : '',
+                avStyle: `background:${AVATAR_COLORS[i % AVATAR_COLORS.length]}`
+            };
+        });
+    }
+    get hasSpeakers() { return this.speakers.length > 0; }
+    get speakersTabLabel() { return this.hasSpeakers ? `Speakers (${this.speakers.length})` : 'Speakers'; }
+    get typeWord() { return this.ev && this.ev.type ? this.ev.type.toLowerCase() : 'event'; }
+    get speakerHint() {
+        const missing = this.speakers.filter((p) => p.needsDisclosure).length;
+        if (missing) return `${missing} speaker${missing > 1 ? 's' : ''} on CME sessions need a disclosure.`;
+        return 'Shown on the event page and in invitation and confirmation emails.';
+    }
+    get speakerRoleOptions() { return SPEAKER_ROLES.map((r) => ({ label: r, value: r })); }
+    get speakerSessionOptions() {
+        return [{ label: `Whole ${this.typeWord}`, value: '' }].concat((this.data ? this.data.sessions : []).map((s) => ({ label: s.name, value: s.id })));
+    }
+    get speakerModeOptions() { return [{ label: 'Existing speaker', value: 'existing' }, { label: 'New speaker', value: 'new' }]; }
+    get speakerAdding() { return !this.speakerEditId; }
+    get speakerNeedsPerson() { return !this.speakerFor; }
+    get speakerExisting() { return this.speakerForm.mode === 'existing'; }
+    get speakerShowsProfileForm() { return !!this.speakerEditId || (!this.speakerFor && this.speakerForm.mode === 'new'); }
+    get speakerTitle() {
+        if (this.speakerEditId) return 'Edit speaker profile';
+        return this.speakerFor ? `Add ${this.speakerFor.displayName}` : `Add a speaker to ${this.ev ? this.ev.name : 'this event'}`;
+    }
+
+    openAddSpeaker() {
+        this.speakerFor = undefined;
+        this.speakerEditId = undefined;
+        this.speakerForm = { mode: 'existing', role: this.ev && this.ev.type === 'Class' ? 'Instructor' : 'Speaker', sessionId: '', speakerId: null };
+        this.speakerOpen = true;
+    }
+    openAddSpeakerFor(e) {
+        const p = this.speakers.find((x) => x.id === e.target.dataset.id);
+        this.speakerEditId = undefined;
+        this.speakerFor = p;
+        const firstFree = (this.data ? this.data.sessions : []).find((s) => !(p.sessions || []).some((x) => x.sessionId === s.id));
+        this.speakerForm = { mode: 'existing', role: 'Speaker', sessionId: firstFree ? firstFree.id : '', speakerId: p.id };
+        this.speakerOpen = true;
+    }
+    editSpeakerProfile(e) {
+        this.speakerFor = undefined;
+        this.speakerEditId = e.target.dataset.id;
+        this.speakerOpen = true;
+    }
+    closeSpeaker() { this.speakerOpen = false; this.speakerEditId = undefined; this.speakerFor = undefined; }
+    handleSpeakerForm(e) { this.speakerForm = { ...this.speakerForm, [e.target.dataset.field]: e.detail.value }; }
+    handleSpeakerPick(e) { this.speakerForm = { ...this.speakerForm, speakerId: e.detail.recordId }; }
+
+    saveSpeaker() {
+        if (this.speakerShowsProfileForm) {
+            // Saves the profile first; handleSpeakerSaved links a new speaker to the event.
+            const form = this.template.querySelector('lightning-record-edit-form.spkform');
+            if (form) form.submit();
+            return;
+        }
+        this.linkSpeaker(this.speakerForm.speakerId);
+    }
+    async handleSpeakerSaved(e) {
+        if (this.speakerEditId) {
+            this.toast('Speaker saved', 'The profile updates everywhere this speaker appears.', 'success');
+            this.closeSpeaker();
+            await this.loadDetail();
+            return;
+        }
+        await this.linkSpeaker(e.detail.id);
+    }
+    async linkSpeaker(speakerId) {
+        if (!speakerId) {
+            this.toast('Choose a speaker', 'Search for an existing speaker, or switch to New speaker.', 'warning');
+            return;
+        }
+        this.busy = true;
+        try {
+            await addSpeaker({ eventId: this.selectedId, speakerId, sessionId: this.speakerForm.sessionId || null, role: this.speakerForm.role });
+            this.toast('Speaker added', 'They now appear on the event page and in emails.', 'success');
+            this.closeSpeaker();
+            await this.loadDetail();
+        } catch (err) {
+            this.toast('Could not add speaker', this.msg(err), 'error');
+        }
+        this.busy = false;
+    }
+    async removeSpeakerLink(e) {
+        try {
+            await removeSpeaker({ linkId: e.target.dataset.id });
+            this.toast('Removed', 'The speaker profile is kept for other events.', 'success');
+            await this.loadDetail();
+        } catch (err) {
+            this.toast('Could not remove', this.msg(err), 'error');
         }
     }
 

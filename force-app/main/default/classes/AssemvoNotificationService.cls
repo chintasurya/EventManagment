@@ -37,6 +37,7 @@ public without sharing class AssemvoNotificationService {
                 infoRow('Date', esc(dateText(e.Start__c, e.End__c))),
                 infoRow('Time', esc(timeText(e.Start__c, e.End__c))),
                 infoRow('Where', esc(whereText(e))),
+                ledByRow(e.Id),
                 infoRow('Paid', r.Amount__c == null || r.Amount__c == 0 ? 'Free' : esc(money(r.Amount__c)))
             });
         if (online && String.isNotBlank(e.Online_Join_Link__c)) {
@@ -131,6 +132,7 @@ public without sharing class AssemvoNotificationService {
             infoRow('Date', esc(dateText(e.Start__c, e.End__c))),
             infoRow('Time', esc(timeText(e.Start__c, e.End__c))),
             infoRow('Where', esc(whereText(e))),
+            ledByRow(e.Id),
             infoRow('Price', esc(priceText))
         };
         if (e.Capacity__c != null && e.Seats_Available__c != null && e.Seats_Available__c > 0 && e.Seats_Available__c <= 25) {
@@ -252,6 +254,12 @@ public without sharing class AssemvoNotificationService {
     }
 
     // ---------- helpers ----------
+
+    /** "Led by" row naming the instructor or speakers (with credentials), or nothing when none are set. */
+    private static String ledByRow(Id eventId) {
+        String line = AssemvoSpeakers.leadLine(eventId, 3);
+        return line == null ? '' : infoRow('Led by', esc(line));
+    }
 
     private static Messaging.EmailFileAttachment qrPng(Assemvo_Registration__c r) {
         if (String.isBlank(r.Check_In_Code__c)) {

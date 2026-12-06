@@ -51,13 +51,8 @@ public without sharing class AssemvoSiteController {
             }
             m.put('tickets', tickets);
 
-            Map<Id, List<String>> speakersBySession = new Map<Id, List<String>>();
-            for (Assemvo_Session_Speaker__c ss : [SELECT Session__c, Speaker__r.Name, Speaker__r.Title__c, Role__c FROM Assemvo_Session_Speaker__c WHERE Session__r.Event__c = :e.Id]) {
-                if (!speakersBySession.containsKey(ss.Session__c)) {
-                    speakersBySession.put(ss.Session__c, new List<String>());
-                }
-                speakersBySession.get(ss.Session__c).add(ss.Speaker__r.Name + (String.isNotBlank(ss.Speaker__r.Title__c) ? ', ' + ss.Speaker__r.Title__c : ''));
-            }
+            Map<Id, String> speakersBySession = AssemvoSpeakers.namesBySession(e.Id);
+            m.put('speakers', AssemvoSpeakers.forEvent(e.Id, false));
             List<Map<String, Object>> sessions = new List<Map<String, Object>>();
             for (Assemvo_Session__c s : [
                 SELECT Id, Name, Start__c, End__c, Room__c, Abstract__c, Capacity__c, Seats_Available__c, CME_Credits__c, Track__r.Name, Track__r.Color__c
@@ -69,7 +64,7 @@ public without sharing class AssemvoSiteController {
                     'available' => s.Capacity__c == null ? null : s.Seats_Available__c,
                     'full' => s.Capacity__c != null && s.Seats_Available__c <= 0,
                     'cme' => s.CME_Credits__c, 'track' => s.Track__r.Name, 'trackColor' => s.Track__r.Color__c,
-                    'speakers' => speakersBySession.containsKey(s.Id) ? String.join(speakersBySession.get(s.Id), '; ') : null
+                    'speakers' => speakersBySession.get(s.Id)
                 });
             }
             m.put('sessions', sessions);
