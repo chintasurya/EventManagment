@@ -19,10 +19,11 @@ public without sharing class AssemvoConfig {
     }
 
     /**
-     * Public address of the payment webhook. On an LWR site the pages live at /<prefix>/ but
-     * Apex REST is served by the site's Visualforce companion at /<prefix>vforcesite/.
+     * Public base for Apex REST and static resources. On an LWR site the pages live at
+     * /<prefix>/ but Apex REST and /resource/ are served by the site's Visualforce companion at
+     * /<prefix>vforcesite/.
      */
-    public static String webhookUrl(String gateway) {
+    public static String publicApiBase() {
         String site = siteUrl();
         if (String.isBlank(site)) {
             return null;
@@ -32,7 +33,18 @@ public without sharing class AssemvoConfig {
         if (String.isNotBlank(u.getPath()) && !base.endsWith('vforcesite')) {
             base += 'vforcesite';
         }
-        return base + '/services/apexrest/assemvo/webhook/' + gateway;
+        return base;
+    }
+
+    /** Public address of the payment webhook. */
+    public static String webhookUrl(String gateway) {
+        String base = publicApiBase();
+        return base == null ? null : base + '/services/apexrest/assemvo/webhook/' + gateway;
+    }
+
+    /** Time zone for dates in emails (setting, else the running user's). */
+    public static String timeZone() {
+        return setting != null && String.isNotBlank(setting.Time_Zone__c) ? setting.Time_Zone__c : UserInfo.getTimeZone().getID();
     }
 
     /** Staff check-in link encoded in each attendee's QR code: opens Event 360 and checks them in. */

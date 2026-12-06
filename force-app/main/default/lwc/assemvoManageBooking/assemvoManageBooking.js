@@ -2,7 +2,7 @@ import { LightningElement, api } from 'lwc';
 import getBooking from '@salesforce/apex/AssemvoSiteController.getBooking';
 import cancelBooking from '@salesforce/apex/AssemvoSiteController.cancelBooking';
 import updateSessions from '@salesforce/apex/AssemvoSiteController.updateSessions';
-import { fmtDate, fmtTime, fmtRange, money, errorMessage, siteBaseUrl, googleCalendarLink, navigate } from 'c/assemvoUtils';
+import { fmtDate, fmtTime, fmtRange, money, errorMessage, siteBaseUrl, googleCalendarLink, navigate, artFor } from 'c/assemvoUtils';
 
 // Opened from the secure link in the confirmation email (no login): view, change sessions, cancel.
 export default class AssemvoManageBooking extends LightningElement {
@@ -27,6 +27,10 @@ export default class AssemvoManageBooking extends LightningElement {
         }
     }
 
+    get heroStyle() {
+        const t = (this.b && this.b.theme) || { color: '#3b2a6b' };
+        return `background-image:url('${artFor(this.b)}');--c:${t.color}`;
+    }
     get isNew() { return this.justBooked === '1' && this.b && this.b.status === 'Confirmed'; }
     get when() { return this.b ? fmtRange(this.b.start, this.b.end) : ''; }
     get paid() { return this.b ? money(this.b.amount) : ''; }

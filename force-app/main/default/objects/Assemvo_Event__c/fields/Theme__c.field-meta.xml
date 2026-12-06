@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<CustomField xmlns="http://soap.sforce.com/2006/04/metadata">
+    <fullName>Theme__c</fullName>
+    <label>Theme</label>
+    <inlineHelpText>Picks the artwork and colors on the site and in emails. Automatic chooses from the title and summary. Image URL, when set, replaces the artwork.</inlineHelpText>
+    <type>Picklist</type>
+    <valueSet><restricted>true</restricted><valueSetDefinition><sorted>false</sorted>
+        <value><fullName>Automatic</fullName><default>true</default><label>Automatic</label></value>
+        <value><fullName>CPR and First Aid</fullName><default>false</default><label>CPR and First Aid</label></value>
+        <value><fullName>Heart Health</fullName><default>false</default><label>Heart Health</label></value>
+        <value><fullName>Cancer Care</fullName><default>false</default><label>Cancer Care</label></value>
+        <value><fullName>Diabetes Care</fullName><default>false</default><label>Diabetes Care</label></value>
+        <value><fullName>Maternity and Family</fullName><default>false</default><label>Maternity and Family</label></value>
+        <value><fullName>Mind and Wellbeing</fullName><default>false</default><label>Mind and Wellbeing</label></value>
+        <value><fullName>AI in Healthcare</fullName><default>false</default><label>AI in Healthcare</label></value>
+        <value><fullName>Nursing and Leadership</fullName><default>false</default><label>Nursing and Leadership</label></value>
+        <value><fullName>Child Health</fullName><default>false</default><label>Child Health</label></value>
+        <value><fullName>Nutrition</fullName><default>false</default><label>Nutrition</label></value>
+        <value><fullName>Blood Donation</fullName><default>false</default><label>Blood Donation</label></value>
+        <value><fullName>Conference</fullName><default>false</default><label>Conference</label></value>
+        <value><fullName>Class</fullName><default>false</default><label>Class</label></value>
+        <value><fullName>Community</fullName><default>false</default><label>Community</label></value>
+    </valueSetDefinition></valueSet>
+</CustomField>

@@ -339,6 +339,40 @@ public with sharing class AssemvoStaffController {
         }
     }
 
+    /** Emails a themed invitation with a Register button to up to 100 addresses. */
+    @AuraEnabled
+    public static Integer sendInvitation(Id eventId, String recipients, String note) {
+        try {
+            Assemvo_Event__c e = [SELECT Status__c FROM Assemvo_Event__c WHERE Id = :eventId WITH USER_MODE];
+            if (e.Status__c != 'Published') {
+                throw err('Publish the event first, so the Register button works.');
+            }
+            List<String> emails = new List<String>();
+            Set<String> seen = new Set<String>();
+            Pattern valid = Pattern.compile('^[^@\\s]+@[^@\\s]+\\.[^@\\s]+$');
+            for (String part : (recipients == null ? '' : recipients).split('[,;\\s]+')) {
+                String a = part.trim().toLowerCase();
+                if (String.isBlank(a) || seen.contains(a)) {
+                    continue;
+                }
+                if (!valid.matcher(a).matches()) {
+                    throw err('"' + part.trim() + '" is not a valid email address.');
+                }
+                seen.add(a);
+                emails.add(a);
+            }
+            if (emails.isEmpty()) {
+                throw err('Add at least one email address.');
+            }
+            if (emails.size() > 100) {
+                throw err('Send to 100 addresses or fewer at a time.');
+            }
+            return AssemvoNotificationService.sendInvitation(eventId, emails, String.isBlank(note) ? null : note.trim().left(1000));
+        } catch (Exception ex) {
+            throw fail(ex);
+        }
+    }
+
     @AuraEnabled
     public static void cancelEvent(Id eventId, String reason, Boolean refundAndNotify) {
         try {

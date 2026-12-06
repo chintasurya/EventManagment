@@ -1,3 +1,5 @@
+import ART from '@salesforce/resourceUrl/AssemvoArt';
+
 // Shared helpers for the Assemvo site components.
 export function fmtDate(value, opts) {
     if (!value) return '';
@@ -46,3 +48,24 @@ export function googleCalendarLink(title, start, end, details, location) {
 export function navigate(component, params) {
     component.dispatchEvent(new CustomEvent('navigate', { detail: params, bubbles: true, composed: true }));
 }
+
+// Topic artwork from the AssemvoArt static resource; an event's own Image URL wins.
+export function artUrl(key) {
+    return `${ART}/site/${key || 'community'}.jpg`;
+}
+
+export function artFor(e) {
+    if (e.imageUrl) return e.imageUrl;
+    return artUrl(e.theme ? e.theme.key : null);
+}
+
+export function countdown(start) {
+    if (!start) return '';
+    const days = Math.ceil((new Date(start) - Date.now()) / 86400000);
+    if (days <= 0) return 'Today';
+    if (days === 1) return 'Tomorrow';
+    if (days < 21) return `In ${days} days`;
+    if (days < 60) return `In ${Math.round(days / 7)} weeks`;
+    return `In ${Math.round(days / 30)} months`;
+}
+

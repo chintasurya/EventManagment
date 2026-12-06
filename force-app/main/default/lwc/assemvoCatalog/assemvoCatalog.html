@@ -1,35 +1,103 @@
 <template>
-    <section class="hero">
+    <!-- Featured carousel -->
+    <template lwc:if={hasFeatured}>
+        <section class="feature" onmouseenter={pause} onmouseleave={resume} aria-roledescription="carousel" aria-label="Featured events">
+            <template for:each={featured} for:item="f">
+                <div key={f.id} class={f.slideCls} style={f.bg} aria-hidden={f.hidden}>
+                    <div class="shade"></div>
+                    <div class="fbody">
+                        <div class="feyebrow" style={f.chip}>{f.themeLabel}</div>
+                        <h2>{f.name}</h2>
+                        <div class="fmeta">{f.whenText}<template lwc:if={f.place}> · {f.place}</template></div>
+                        <template lwc:if={f.summary}><p class="fsum">{f.summary}</p></template>
+                        <div class="fact">
+                            <button class="btn light" data-id={f.id} data-full={f.fullFlag} onclick={open}>{f.cta}</button>
+                            <span class="fcount">{f.countdown}</span>
+                        </div>
+                    </div>
+                </div>
+            </template>
+            <button class="nav prev" onclick={prev} aria-label="Previous">&#8249;</button>
+            <button class="nav next" onclick={next} aria-label="Next">&#8250;</button>
+            <div class="dots">
+                <template for:each={dots} for:item="d"><button key={d.key} class={d.cls} data-i={d.i} onclick={goTo} aria-label={d.label}></button></template>
+            </div>
+        </section>
+    </template>
+
+    <section class="intro">
         <h1>{siteTitle}</h1>
         <p>Find a class, community event or professional conference, and book in a few clicks.</p>
-        <div class="search"><input type="search" placeholder="Search, e.g. CPR, childbirth, cardiology" oninput={handleSearch} aria-label="Search events"/></div>
     </section>
+
+    <!-- Toolbar -->
+    <div class="toolbar">
+        <div class="search">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7" fill="none" stroke="currentColor" stroke-width="2"/><line x1="16.5" y1="16.5" x2="21" y2="21" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
+            <input type="search" placeholder="Search, e.g. CPR, childbirth, cardiology" value={search} oninput={handleSearch} aria-label="Search events"/>
+        </div>
+        <select onchange={handleFormat} aria-label="Format">
+            <template for:each={formats} for:item="o"><option key={o.value} value={o.value} selected={o.selected}>{o.label}</option></template>
+        </select>
+        <select onchange={handleSort} aria-label="Sort">
+            <template for:each={sorts} for:item="o"><option key={o.value} value={o.value} selected={o.selected}>{o.label}</option></template>
+        </select>
+    </div>
     <div class="tabs" role="tablist">
         <template for:each={tabs} for:item="t">
             <button key={t.value} class={t.cls} data-value={t.value} onclick={handleTab} role="tab">{t.label} <small>{t.count}</small></button>
         </template>
     </div>
-    <template lwc:if={loading}><p class="muted">Loading events…</p></template>
+
+    <!-- Topics -->
+    <template lwc:if={hasTopics}>
+        <div class="topics" role="list" aria-label="Browse by topic">
+            <template for:each={topics} for:item="t">
+                <button key={t.key} class={t.cls} data-key={t.key} onclick={handleTopic} role="listitem">
+                    <span class="tthumb" style={t.thumb}></span>
+                    <span class="tlabel">{t.label}<small>{t.count} {t.unit}</small></span>
+                </button>
+            </template>
+        </div>
+    </template>
+
+    <template lwc:if={loading}>
+        <div class="grid">
+            <template for:each={skeletons} for:item="s"><div key={s} class="card skel"><div class="media"></div><div class="body"><i></i><i></i><i class="short"></i></div></div></template>
+        </div>
+    </template>
     <template lwc:if={error}><p class="error">{error}</p></template>
+
     <template lwc:if={hasCards}>
-        <div class="list">
+        <div class="count">{resultText}<template lwc:if={hasFilters}> · <a onclick={clearFilters}>Clear filters</a></template></div>
+        <div class="grid">
             <template for:each={cards} for:item="e">
-                <article key={e.id} class={e.cardCls}>
-                    <div class="date"><b>{e.day}</b><span>{e.month}</span></div>
-                    <div class="info">
-                        <div class={e.kindCls}>{e.kind}</div>
-                        <h3><a data-id={e.id} data-full={e.fullFlag} onclick={open}>{e.name}</a></h3>
-                        <div class="meta">{e.meta}</div>
-                        <template lwc:if={e.summary}><p class="sum">{e.summary}</p></template>
+                <article key={e.id} class="card" style={e.vars} data-id={e.id} data-full={e.fullFlag} onclick={open} tabindex="0" onkeydown={openKey}>
+                    <div class="media">
+                        <img src={e.image} alt="" loading="lazy"/>
+                        <div class="date"><b>{e.day}</b><span>{e.month}</span></div>
+                        <template lwc:if={e.badge}><span class={e.badgeCls}>{e.badge}</span></template>
                     </div>
-                    <div class="right">
-                        <div class="price">{e.priceLabel}</div>
-                        <div class={e.seatCls}>{e.seats}</div>
-                        <button class={e.ctaCls} data-id={e.id} data-full={e.fullFlag} onclick={open}>{e.cta}</button>
+                    <div class="body">
+                        <div class="eyebrow">{e.themeLabel} · {e.kind}</div>
+                        <h3>{e.name}</h3>
+                        <div class="meta">
+                            <span><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="18" height="16" rx="3" fill="none" stroke="currentColor" stroke-width="2"/><line x1="3" y1="10" x2="21" y2="10" stroke="currentColor" stroke-width="2"/></svg>{e.whenText}</span>
+                            <span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 22s7-7.2 7-12a7 7 0 1 0-14 0c0 4.8 7 12 7 12z" fill="none" stroke="currentColor" stroke-width="2"/><circle cx="12" cy="10" r="2.5" fill="currentColor"/></svg>{e.place}</span>
+                        </div>
+                        <template lwc:if={e.hasBar}>
+                            <div class="bar" title={e.seats}><i style={e.barStyle}></i></div>
+                        </template>
+                        <div class="foot">
+                            <div><div class="price">{e.priceLabel}</div><div class={e.seatCls}>{e.seats}</div></div>
+                            <span class={e.ctaCls}>{e.cta}</span>
+                        </div>
                     </div>
                 </article>
             </template>
         </div>
     </template>
-    <template lwc:if={showEmpty}><p class="muted">No events match your search.</p></template>
+    <template lwc:if={showEmpty}>
+        <div class="empty"><b>No events match your search.</b><span>Try another word, or <a onclick={clearFilters}>clear the filters</a>.</span></div>
+    </template>
 </template>

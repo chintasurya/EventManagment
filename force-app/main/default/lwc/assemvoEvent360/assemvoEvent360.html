@@ -369,6 +369,22 @@
             <div class="slds-backdrop slds-backdrop_open"></div>
         </template>
 
+        <!-- Email invitation -->
+        <template lwc:if={inviteOpen}>
+            <section role="dialog" aria-modal="true" class="slds-modal slds-fade-in-open slds-modal_small">
+                <div class="slds-modal__container">
+                    <header class="slds-modal__header"><h2 class="slds-text-heading_medium">Email invitation: {ev.name}</h2></header>
+                    <div class="slds-modal__content slds-p-around_medium">
+                        <p class="slds-m-bottom_small">A themed invitation with the event artwork, details and a <b>Register now</b> button that opens this event on the website.</p>
+                        <lightning-textarea label="Send to" placeholder="name@example.com, other@example.com" value={inviteForm.recipients} data-field="recipients" onchange={handleInvite} required field-level-help="Separate addresses with commas, spaces or new lines. Up to 100."></lightning-textarea>
+                        <lightning-textarea label="Personal note (optional)" value={inviteForm.note} data-field="note" onchange={handleInvite} max-length="1000"></lightning-textarea>
+                    </div>
+                    <footer class="slds-modal__footer"><lightning-button label="Back" onclick={closeInvite}></lightning-button> <lightning-button variant="brand" label="Send invitation" onclick={saveInvite} disabled={busy}></lightning-button></footer>
+                </div>
+            </section>
+            <div class="slds-backdrop slds-backdrop_open"></div>
+        </template>
+
         <!-- Reschedule -->
         <template lwc:if={rescheduleOpen}>
             <section role="dialog" aria-modal="true" class="slds-modal slds-fade-in-open slds-modal_small">

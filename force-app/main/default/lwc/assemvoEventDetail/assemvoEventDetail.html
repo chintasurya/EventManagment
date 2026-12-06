@@ -1,18 +1,46 @@
 <template>
-    <a class="back" onclick={back}>‹ All classes and events</a>
-    <template lwc:if={loading}><p class="muted">Loading…</p></template>
+    <template lwc:if={loading}><div class="hero skel"></div></template>
     <template lwc:if={ev}>
-        <section class="head">
-            <div class="kind">{ev.type} · {ev.format}</div>
-            <h1>{ev.name}</h1>
-            <div class="when">{when}<template lwc:if={ev.venue}> · {ev.venue}</template></div>
-            <template lwc:if={ev.summary}><p class="sum">{ev.summary}</p></template>
-            <div class={seatsCls}>{seatsText}</div>
+        <section class="hero" style={heroStyle}>
+            <div class="shade"></div>
+            <div class="hbody">
+                <a class="back" onclick={back}>&#8249; All classes and events</a>
+                <div class="chips">
+                    <span class="chip theme">{themeLabel}</span>
+                    <span class="chip">{ev.type}</span>
+                    <span class="chip">{formatLabel}</span>
+                    <template lwc:if={countdownText}><span class="chip count">{countdownText}</span></template>
+                </div>
+                <h1>{ev.name}</h1>
+                <div class="when">{when}</div>
+                <template lwc:if={placeText}><div class="where">{placeText}</div></template>
+                <template lwc:if={ev.summary}><p class="sum">{ev.summary}</p></template>
+                <div class="hact">
+                    <template lwc:if={gcal}><a class="hbtn" href={gcal} target="_blank" rel="noopener">Add to calendar</a></template>
+                    <template lwc:if={ev.mapsUrl}><a class="hbtn" href={ev.mapsUrl} target="_blank" rel="noopener">Directions</a></template>
+                    <button class="hbtn" onclick={share}>{shareLabel}</button>
+                </div>
+            </div>
+            <template lwc:if={hasCapacity}>
+                <div class="seatcard">
+                    <div class="sc-num">{seatsLeftNumber}</div>
+                    <div class="sc-lab">{seatsLeftLabel}</div>
+                    <div class="sc-bar"><i style={fillStyle}></i></div>
+                    <div class="sc-note">{fillText}</div>
+                </div>
+            </template>
         </section>
 
-        <div class="cols">
+        <div class="cols" style={themeVars}>
             <div class="main">
-                <template lwc:if={ev.description}><div class="desc"><lightning-formatted-rich-text value={ev.description}></lightning-formatted-rich-text></div></template>
+                <template lwc:if={ev.description}><div class="desc"><h2>About this {typeWord}</h2><lightning-formatted-rich-text value={ev.description}></lightning-formatted-rich-text></div></template>
+                <template lwc:if={ev.address}>
+                    <div class="loc">
+                        <div class="pin"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 22s7-7.2 7-12a7 7 0 1 0-14 0c0 4.8 7 12 7 12z" fill="currentColor"/><circle cx="12" cy="10" r="2.6" fill="#fff"/></svg></div>
+                        <div class="ltext"><b>{ev.venue}</b><template lwc:if={showAddress}><span>{ev.address}</span></template></div>
+                        <template lwc:if={ev.mapsUrl}><a class="lbtn" href={ev.mapsUrl} target="_blank" rel="noopener">Open in Google Maps</a></template>
+                    </div>
+                </template>
 
                 <template lwc:if={hasSessions}>
                     <h2>Choose your sessions</h2>

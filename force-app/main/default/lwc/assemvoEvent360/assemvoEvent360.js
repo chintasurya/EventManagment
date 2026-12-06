@@ -16,6 +16,7 @@ import setStatus from '@salesforce/apex/AssemvoStaffController.setStatus';
 import getQr from '@salesforce/apex/AssemvoStaffController.getQr';
 import getDashboard from '@salesforce/apex/AssemvoStaffController.getDashboard';
 import reschedule from '@salesforce/apex/AssemvoStaffController.reschedule';
+import sendInvitation from '@salesforce/apex/AssemvoStaffController.sendInvitation';
 import cancelEvent from '@salesforce/apex/AssemvoStaffController.cancelEvent';
 import createMeetingLink from '@salesforce/apex/AssemvoStaffController.createMeetingLink';
 import getMeetingSettings from '@salesforce/apex/AssemvoStaffController.getMeetingSettings';
@@ -69,6 +70,8 @@ export default class AssemvoEvent360 extends LightningElement {
     loadingDash = false;
     rescheduleOpen = false;
     reschedule = { start: null, end: null, moveSessions: true, notify: true };
+    inviteOpen = false;
+    inviteForm = { recipients: '', note: '' };
     cancelOpen = false;
     cancelForm = { reason: '', refund: true };
     busy = false;
@@ -361,6 +364,7 @@ export default class AssemvoEvent360 extends LightningElement {
         if (st === 'Draft' || st === 'On Hold' || st === 'Completed') items.push({ value: 'publish', label: st === 'On Hold' ? 'Resume (publish)' : 'Publish' });
         if (st === 'Published') items.push({ value: 'hold', label: 'Put on hold' });
         if (st === 'Published') items.push({ value: 'draft', label: 'Unpublish (back to draft)' });
+        if (st === 'Published') items.push({ value: 'email', label: 'Email invitation' });
         items.push({ value: 'reschedule', label: 'Reschedule' });
         if (st !== 'Completed') items.push({ value: 'complete', label: 'Mark completed' });
         items.push({ value: 'cancel', label: 'Cancel event' });
@@ -565,6 +569,7 @@ export default class AssemvoEvent360 extends LightningElement {
         else if (v === 'draft') this.changeStatus('Draft', 'Event unpublished', 'It is hidden from the website.');
         else if (v === 'complete') this.changeStatus('Completed', 'Event completed', 'No-show follow-ups go out automatically.');
         else if (v === 'reschedule') this.openReschedule();
+        else if (v === 'email') this.openInvite();
         else if (v === 'cancel') this.openCancel();
         else if (v === 'meeting') this.makeMeetingLink();
     }
@@ -589,6 +594,28 @@ export default class AssemvoEvent360 extends LightningElement {
             await this.loadDetail();
         } catch (e) {
             this.toast('Could not create meeting link', this.msg(e), 'error');
+        }
+        this.busy = false;
+    }
+
+    // ---------- email invitation ----------
+
+    openInvite() {
+        this.inviteForm = { recipients: '', note: '' };
+        this.inviteOpen = true;
+    }
+    closeInvite() { this.inviteOpen = false; }
+    handleInvite(e) {
+        this.inviteForm = { ...this.inviteForm, [e.target.dataset.field]: e.target.value };
+    }
+    async saveInvite() {
+        this.busy = true;
+        try {
+            const n = await sendInvitation({ eventId: this.selectedId, recipients: this.inviteForm.recipients, note: this.inviteForm.note });
+            this.inviteOpen = false;
+            this.toast('Invitation sent', `Sent to ${n} ${n === 1 ? 'person' : 'people'}, with a Register button to the website.`, 'success');
+        } catch (e) {
+            this.toast('Could not send', this.msg(e), 'error');
         }
         this.busy = false;
     }

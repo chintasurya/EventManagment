@@ -1,7 +1,7 @@
 import { LightningElement, api, track } from 'lwc';
 import getEventDetail from '@salesforce/apex/AssemvoSiteController.getEventDetail';
 import register from '@salesforce/apex/AssemvoSiteController.register';
-import { fmtDate, fmtTime, fmtRange, money, errorMessage, siteBaseUrl, navigate } from 'c/assemvoUtils';
+import { fmtDate, fmtTime, fmtRange, money, errorMessage, siteBaseUrl, navigate, artFor, countdown, googleCalendarLink } from 'c/assemvoUtils';
 
 export default class AssemvoEventDetail extends LightningElement {
     @api eventId;
@@ -16,6 +16,7 @@ export default class AssemvoEventDetail extends LightningElement {
     form = { firstName: '', lastName: '', email: '', phone: '', attendeeType: 'Patient' };
     waitlistFor; // { sessionId, sessionName } or {} for the whole event
     activeDay;
+    copied = false;
 
     connectedCallback() {
         this.load();
@@ -41,16 +42,33 @@ export default class AssemvoEventDetail extends LightningElement {
     // ---------- view model ----------
 
     get when() { return this.ev ? fmtRange(this.ev.start, this.ev.end) : ''; }
+    get theme() { return (this.ev && this.ev.theme) || { key: 'community', label: 'Community', color: '#3b2a6b', accent: '#f3f0fa' }; }
+    get themeLabel() { return this.theme.label; }
+    get heroStyle() { return `background-image:url('${artFor(this.ev)}');--c:${this.theme.color};--a:${this.theme.accent}`; }
+    get formatLabel() { return this.ev.format === 'In Person' ? 'In person' : this.ev.format; }
+    get typeWord() { return (this.ev.type || 'event').toLowerCase(); }
+    get countdownText() { return countdown(this.ev.start); }
+    get placeText() {
+        if (this.ev.format === 'Online') return 'Online: join from anywhere';
+        return [this.ev.venue, this.ev.format === 'Hybrid' ? 'or join online' : null].filter(Boolean).join(', ');
+    }
+    get showAddress() { return this.ev.address && this.ev.address !== this.ev.venue; }
+    get gcal() {
+        const where = this.ev.format === 'Online' ? 'Online' : (this.ev.address || this.ev.venue);
+        return googleCalendarLink(this.ev.name, this.ev.start, this.ev.end, `${this.ev.summary || ''}\n${window.location.href}`, where);
+    }
+    get shareLabel() { return this.copied ? 'Link copied' : 'Share'; }
+    get hasCapacity() { return !!(this.ev && this.ev.capacity); }
+    get seatsLeftNumber() { return this.ev.full ? '0' : String(Math.max(0, this.ev.available)); }
+    get seatsLeftLabel() { return this.ev.full ? 'seats left: waitlist open' : (Number(this.ev.available) === 1 ? 'seat left' : 'seats left'); }
+    get fillPct() { return Math.min(100, Math.round(((this.ev.capacity - Math.max(0, this.ev.available)) / this.ev.capacity) * 100)); }
+    get fillStyle() { return `width:${this.fillPct}%`; }
+    get fillText() { return `${this.fillPct}% booked of ${this.ev.capacity}`; }
     get hasSessions() { return this.ev && this.ev.sessions && this.ev.sessions.length > 0; }
     get isFull() { return this.ev && this.ev.full; }
     get canRegister() { return this.ev && this.ev.registrationOpen && !this.ev.full; }
     get closed() { return this.ev && !this.ev.registrationOpen; }
-    get seatsText() {
-        if (!this.ev || !this.ev.capacity) return '';
-        return this.ev.full ? 'Fully booked' : `${this.ev.available} of ${this.ev.capacity} seats left`;
-    }
-
-    get seatsCls() { return 'seats' + (this.ev && this.ev.full ? ' full' : ''); }
+    get themeVars() { return `--c:${this.theme.color};--a:${this.theme.accent}`; }
 
     get days() {
         if (!this.hasSessions) return [];
@@ -118,6 +136,22 @@ export default class AssemvoEventDetail extends LightningElement {
     // ---------- handlers ----------
 
     back() { navigate(this, {}); }
+
+    async share() {
+        const url = window.location.href;
+        try {
+            if (navigator.share) {
+                await navigator.share({ title: this.ev.name, url });
+                return;
+            }
+            await navigator.clipboard.writeText(url);
+        } catch (e) {
+            return;
+        }
+        this.copied = true;
+        // eslint-disable-next-line @lwc/lwc/no-async-operation
+        window.setTimeout(() => { this.copied = false; }, 2500);
+    }
 
     pickDay(event) { this.activeDay = event.currentTarget.dataset.key; }
 

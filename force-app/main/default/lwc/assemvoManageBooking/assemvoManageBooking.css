@@ -42,3 +42,13 @@ h3 { font-size: 15px; margin: 18px 0 8px; }
 .qr { width: 220px; height: 220px; display: block; margin: 6px auto; shape-rendering: crispEdges; }
 .code { font-family: monospace; font-size: 18px; letter-spacing: 3px; font-weight: 700; }
 .checked { margin-top: 8px; color: #1d6b3a; font-weight: 700; }
+
+.thanks { position: relative; border-radius: 18px; overflow: hidden; background-color: #2b1b5a; background-size: cover; background-position: right center; color: #fff; margin: 12px 0 20px; min-height: 200px; display: flex; align-items: center; animation: rise .5s ease; }
+.tshade { position: absolute; inset: 0; background: linear-gradient(90deg, rgba(14, 10, 30, .88) 0%, rgba(14, 10, 30, .6) 55%, rgba(14, 10, 30, .05) 90%); }
+.tbody { position: relative; padding: 26px 32px; max-width: 600px; }
+.thanks .tick { width: 46px; height: 46px; border-radius: 50%; background: #fff; color: var(--c); font-size: 26px; font-weight: 700; display: flex; align-items: center; justify-content: center; animation: pop .6s ease .2s both; }
+.thanks h1 { font-size: 30px; margin: 12px 0 6px; }
+.thanks p { font-size: 15px; line-height: 1.45; margin: 0; opacity: .92; }
+@keyframes rise { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: none; } }
+@keyframes pop { from { transform: scale(.3); opacity: 0; } 70% { transform: scale(1.15); } to { transform: scale(1); opacity: 1; } }
+@media (max-width: 700px) { .tshade { background: linear-gradient(0deg, rgba(14, 10, 30, .9), rgba(14, 10, 30, .45)); } .thanks h1 { font-size: 24px; } }

@@ -3,9 +3,13 @@
     <template lwc:if={error}><p class="error">{error}</p></template>
     <template lwc:if={b}>
         <template lwc:if={isNew}>
-            <div class="success">
-                <div class="tick">✓</div>
-                <div><h1>You're registered</h1><p>We've emailed your confirmation and calendar invite to {b.email}. Keep that email: its link brings you back here.</p></div>
+            <div class="thanks" style={heroStyle}>
+                <div class="tshade"></div>
+                <div class="tbody">
+                    <div class="tick">&#10003;</div>
+                    <h1>Thank you, {b.firstName}!</h1>
+                    <p>Your place at <b>{b.eventName}</b> is confirmed. We've emailed your confirmation, calendar invite and check-in pass to {b.email}.</p>
+                </div>
             </div>
         </template>
         <template lwc:if={info}><p class="info">{info}</p></template>
@@ -43,6 +47,9 @@
                         <div class="code">{b.checkInCode}</div>
                         <template lwc:if={b.attended}><div class="checked">✓ Checked in</div></template>
                     </div>
+                </template>
+                <template lwc:if={b.mapsUrl}>
+                    <div class="box"><b>Getting there</b><p class="muted">{b.address}</p><a class="btn ghost wide" href={b.mapsUrl} target="_blank" rel="noopener">Directions in Google Maps</a></div>
                 </template>
                 <template lwc:if={b.joinLink}>
                     <div class="box join"><b>Joining online?</b><p>Your link works from anywhere, including outside the US.</p><a class="btn wide" href={b.joinLink} target="_blank">Open join link</a></div>

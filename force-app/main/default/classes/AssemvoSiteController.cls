@@ -10,10 +10,10 @@ public without sharing class AssemvoSiteController {
         try {
             Datetime cutoff = System.now().addDays(-1);
             List<Assemvo_Event__c> evs = String.isBlank(typeFilter) || typeFilter == 'All'
-                ? [SELECT Id, Name, Type__c, Format__c, Start__c, End__c, Venue__c, Summary__c, Image_URL__c, Capacity__c, Seats_Available__c, Waitlist_Enabled__c,
+                ? [SELECT Id, Name, Type__c, Format__c, Start__c, End__c, Venue__c, Address__c, Theme__c, Summary__c, Image_URL__c, Capacity__c, Seats_Available__c, Waitlist_Enabled__c,
                       (SELECT Price__c FROM Ticket_Types__r WHERE Active__c = true ORDER BY Price__c), (SELECT Id FROM Sessions__r)
                    FROM Assemvo_Event__c WHERE Status__c = 'Published' AND (Start__c = null OR Start__c >= :cutoff) ORDER BY Start__c LIMIT 100]
-                : [SELECT Id, Name, Type__c, Format__c, Start__c, End__c, Venue__c, Summary__c, Image_URL__c, Capacity__c, Seats_Available__c, Waitlist_Enabled__c,
+                : [SELECT Id, Name, Type__c, Format__c, Start__c, End__c, Venue__c, Address__c, Theme__c, Summary__c, Image_URL__c, Capacity__c, Seats_Available__c, Waitlist_Enabled__c,
                       (SELECT Price__c FROM Ticket_Types__r WHERE Active__c = true ORDER BY Price__c), (SELECT Id FROM Sessions__r)
                    FROM Assemvo_Event__c WHERE Status__c = 'Published' AND Type__c = :typeFilter AND (Start__c = null OR Start__c >= :cutoff) ORDER BY Start__c LIMIT 100];
             List<Map<String, Object>> out = new List<Map<String, Object>>();
@@ -33,7 +33,7 @@ public without sharing class AssemvoSiteController {
     public static Map<String, Object> getEventDetail(String eventId) {
         try {
             List<Assemvo_Event__c> evs = [
-                SELECT Id, Name, Type__c, Format__c, Start__c, End__c, Venue__c, Summary__c, Description__c, Image_URL__c,
+                SELECT Id, Name, Type__c, Format__c, Start__c, End__c, Venue__c, Address__c, Theme__c, Summary__c, Description__c, Image_URL__c,
                     Capacity__c, Seats_Available__c, Waitlist_Enabled__c, Registration_Opens__c, Registration_Closes__c
                 FROM Assemvo_Event__c WHERE Id = :eventId AND Status__c = 'Published'
             ];
@@ -182,6 +182,7 @@ public without sharing class AssemvoSiteController {
             Assemvo_Registration__c r = [
                 SELECT Id, Name, Status__c, First_Name__c, Last_Name__c, Email__c, Amount__c, Ticket_Type__r.Name, Check_In_Code__c, Attended__c,
                     Event__c, Event__r.Name, Event__r.Start__c, Event__r.End__c, Event__r.Venue__c, Event__r.Format__c, Event__r.Online_Join_Link__c,
+                    Event__r.Type__c, Event__r.Summary__c, Event__r.Theme__c, Event__r.Address__c, Event__r.Image_URL__c,
                     (SELECT Session__c FROM Session_Registrations__r WHERE Status__c = 'Confirmed')
                 FROM Assemvo_Registration__c WHERE Id = :ref.Id
             ];
@@ -210,6 +211,9 @@ public without sharing class AssemvoSiteController {
                 'joinLink' => confirmed ? r.Event__r.Online_Join_Link__c : null,
                 'sessions' => sessions, 'canChange' => confirmed && (r.Event__r.Start__c == null || System.now() < r.Event__r.Start__c),
                 'checkInCode' => hasCode ? r.Check_In_Code__c : null, 'attended' => r.Attended__c,
+                'firstName' => r.First_Name__c, 'theme' => AssemvoTheme.forEvent(r.Event__r), 'imageUrl' => r.Event__r.Image_URL__c,
+                'address' => r.Event__r.Format__c == 'Online' ? null : (String.isNotBlank(r.Event__r.Address__c) ? r.Event__r.Address__c : r.Event__r.Venue__c),
+                'mapsUrl' => confirmed ? AssemvoTheme.mapsUrl(r.Event__r) : null,
                 'qr' => hasCode ? AssemvoQrCode.encode(AssemvoConfig.checkInUrl(r.Check_In_Code__c)) : null
             };
         } catch (Exception e) {
@@ -253,7 +257,9 @@ public without sharing class AssemvoSiteController {
             'id' => e.Id, 'name' => e.Name, 'type' => e.Type__c, 'format' => e.Format__c, 'start' => e.Start__c, 'end' => e.End__c,
             'venue' => e.Venue__c, 'summary' => e.Summary__c, 'imageUrl' => e.Image_URL__c, 'capacity' => e.Capacity__c,
             'available' => e.Seats_Available__c, 'full' => e.Capacity__c != null && e.Seats_Available__c <= 0,
-            'waitlistEnabled' => e.Waitlist_Enabled__c
+            'waitlistEnabled' => e.Waitlist_Enabled__c, 'theme' => AssemvoTheme.forEvent(e),
+            'address' => e.Format__c == 'Online' ? null : (String.isNotBlank(e.Address__c) ? e.Address__c : e.Venue__c),
+            'mapsUrl' => AssemvoTheme.mapsUrl(e)
         };
     }
 

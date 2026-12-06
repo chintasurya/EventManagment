@@ -67,6 +67,8 @@
     <fieldPermissions><editable>true</editable><field>Assemvo_Event__c.Summary__c</field><readable>true</readable></fieldPermissions>
     <fieldPermissions><editable>true</editable><field>Assemvo_Event__c.Description__c</field><readable>true</readable></fieldPermissions>
     <fieldPermissions><editable>true</editable><field>Assemvo_Event__c.Image_URL__c</field><readable>true</readable></fieldPermissions>
+    <fieldPermissions><editable>true</editable><field>Assemvo_Event__c.Theme__c</field><readable>true</readable></fieldPermissions>
+    <fieldPermissions><editable>true</editable><field>Assemvo_Event__c.Address__c</field><readable>true</readable></fieldPermissions>
     <fieldPermissions><editable>true</editable><field>Assemvo_Event__c.Capacity__c</field><readable>true</readable></fieldPermissions>
     <fieldPermissions><editable>true</editable><field>Assemvo_Event__c.Seats_Taken__c</field><readable>true</readable></fieldPermissions>
     <fieldPermissions><editable>true</editable><field>Assemvo_Event__c.Seats_Held__c</field><readable>true</readable></fieldPermissions>
