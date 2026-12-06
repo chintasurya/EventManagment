@@ -56,6 +56,19 @@ public with sharing class AssemvoAiController {
 
     // ---------- AI provider settings ----------
 
+    /** Runs the Prompt Builder template once with a sample brief, so admins can see it working. */
+    @AuraEnabled
+    public static String testPromptBuilder() {
+        try {
+            Map<String, Object> out = AssemvoPromptBuilder.generateCopy(new Map<String, Object>{
+                'title' => 'Heart Healthy Cooking Demo', 'type' => 'Class', 'format' => 'In person',
+                'observance' => 'American Heart Month', 'tone' => 'friendly' });
+            return 'Prompt Builder is working. Sample headline: ' + out.get('headline');
+        } catch (AssemvoPromptBuilder.PromptBuilderException e) {
+            return 'Failed: ' + e.getMessage();
+        }
+    }
+
     @AuraEnabled
     public static Map<String, Object> getAiSettings() {
         try {

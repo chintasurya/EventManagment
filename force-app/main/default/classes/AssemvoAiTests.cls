@@ -198,6 +198,48 @@ private class AssemvoAiTests {
     }
 
     @IsTest
+    static void promptBuilderWritesCopyFirst() {
+        AssemvoPromptBuilder.mockText = '```json\n{"headline":"Know your heart","summary":"A free class.","description":"Para one.\\n\\nPara two.",'
+            + '"emailSubject":"Join us","emailBody":"Hello. Register today.","socialPost":"Join us!"}\n```';
+        Map<String, Object> copy = AssemvoAiController.draftCopy(null, 'world-heart-day', 'upbeat');
+        Assert.areEqual('Prompt Builder', copy.get('source'));
+        Assert.areEqual('Know your heart', copy.get('headline'));
+        Assert.isTrue(((String) copy.get('description')).contains('\n\nPara two'));
+        Map<String, Object> brief = (Map<String, Object>) JSON.deserializeUntyped(AssemvoPromptBuilder.lastBrief);
+        Assert.areEqual('upbeat', brief.get('tone'));
+        Assert.isFalse(AssemvoPromptBuilder.lastBrief.contains('@'), 'No attendee data in the brief');
+        Assert.isTrue(AssemvoAiController.testPromptBuilder().startsWith('Prompt Builder is working'));
+    }
+
+    @IsTest
+    static void promptBuilderBadReplyFallsBack() {
+        Assemvo_Integration_Config__c c = [SELECT Id FROM Assemvo_Integration_Config__c];
+        c.Active__c = false;
+        update c;
+        AssemvoPromptBuilder.mockText = 'Sorry, I cannot help with that.';
+        Map<String, Object> copy = AssemvoAiController.draftCopy(eventId('Cancer Survivorship Workshop'), null, null);
+        Assert.areEqual('Template', copy.get('source'));
+        Assert.isTrue(((String) copy.get('notice')).contains('unexpected format'), (String) copy.get('notice'));
+        AssemvoPromptBuilder.mockText = '{"headline":"Only a headline"}';
+        Assert.isTrue(AssemvoAiController.testPromptBuilder().startsWith('Failed'));
+    }
+
+    @IsTest
+    static void promptBuilderLiveCallIsSafeInTests() {
+        // Einstein generation is not available inside Apex tests: the call must fail cleanly.
+        AssemvoPromptBuilder.liveInTest = true;
+        String r = AssemvoAiController.testPromptBuilder();
+        Assert.isTrue(r.startsWith('Failed') || r.startsWith('Prompt Builder is working'), r);
+    }
+
+    @IsTest
+    static void promptBuilderFriendlyErrors() {
+        Assert.isTrue(AssemvoPromptBuilder.friendly('No active template version').contains('not active'));
+        Assert.isTrue(AssemvoPromptBuilder.friendly('Insufficient permission').contains('Prompt Template User'));
+        Assert.isTrue(AssemvoPromptBuilder.friendly('boom').contains('boom'));
+    }
+
+    @IsTest
     static void aiSettings() {
         Map<String, Object> s = AssemvoAiController.getAiSettings();
         Assert.isTrue((Boolean) s.get('active'));

@@ -13,7 +13,7 @@
                 <lightning-input type="toggle" label="Use Stripe for paid tickets" checked={payDraft.active} data-field="active" onchange={handlePay} message-toggle-active="On" message-toggle-inactive="Off"></lightning-input>
             </div>
             <div class="hint">
-                <b>Webhook endpoint</b> (Stripe Dashboard > Developers > Webhooks, events: checkout.session.completed, checkout.session.expired):
+                <b>Webhook endpoint</b> (Stripe Dashboard > Developers > Webhooks, events: checkout.session.completed, checkout.session.async_payment_succeeded, checkout.session.async_payment_failed, checkout.session.expired):
                 <div class="url"><code>{pay.webhookUrl}</code><lightning-button-icon icon-name="utility:copy" variant="bare" alternative-text="Copy" onclick={copyWebhook}></lightning-button-icon></div>
             </div>
             <div class="formact">
@@ -25,14 +25,26 @@
 
         <section class="block">
             <div class="bh">
-                <h3>AI: Claude (optional)</h3>
+                <h3>AI copywriting: Salesforce Prompt Builder</h3>
+                <span class="mode live">Recommended</span>
+            </div>
+            <p class="muted">AI Studio writes event pages, promotional emails and social posts with the <b>Assemvo Event Copy</b> prompt template, through the Einstein Trust Layer (data masking, no data kept by the model provider, audit trail). Only event details are sent, never attendee data. Edit the wording or pick another model in Setup &gt; Prompt Builder; deactivate the template to switch it off. Staff need the Prompt Template User permission set.</p>
+            <div class="formact">
+                <lightning-button label="Test Prompt Builder" onclick={testPb} disabled={busy}></lightning-button>
+            </div>
+            <template lwc:if={pbTest}><p class={pbTestCls}>{pbTest}</p></template>
+        </section>
+
+        <section class="block">
+            <div class="bh">
+                <h3>Fallback: Claude API key (optional)</h3>
                 <span class="mode ai">AI Studio</span>
             </div>
-            <p class="muted">AI Studio's suggestions, demand radar and topic scores work without a key. Add a Claude API key to have Claude write event pages, promotional emails and social posts. Only event details are sent; no attendee data.</p>
+            <p class="muted">Only used when Prompt Builder is not available, for example in an org without Einstein. Without either, AI Studio writes copy from built-in templates. The suggestions, demand radar and topic scores never need a model.</p>
             <div class="sgrid">
                 <lightning-input type="password" label="Claude API key" placeholder={aiKeyPlaceholder} data-field="apiKey" onchange={handleAi} field-level-help="Create a key in the Claude Console (platform.claude.com) under API keys."></lightning-input>
                 <lightning-input label="Model" value={aiDraft.model} data-field="model" onchange={handleAi}></lightning-input>
-                <lightning-input type="toggle" label="Use Claude for copywriting" checked={aiDraft.active} data-field="active" onchange={handleAi} message-toggle-active="On" message-toggle-inactive="Off"></lightning-input>
+                <lightning-input type="toggle" label="Use Claude as fallback" checked={aiDraft.active} data-field="active" onchange={handleAi} message-toggle-active="On" message-toggle-inactive="Off"></lightning-input>
             </div>
             <div class="formact">
                 <lightning-button variant="brand" label="Save" onclick={saveAi} disabled={busy}></lightning-button>

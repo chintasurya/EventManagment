@@ -8,8 +8,9 @@
  *    look-alike audience, and expected no-shows.
  *  - Topic interest: which topics fill fastest and build the longest waitlists.
  *
- * Scoring is transparent and rule based (every suggestion lists its reasons). Copywriting can
- * use Claude when an API key is saved (AssemvoClaudeClient); otherwise templates are used.
+ * Scoring is transparent and rule based (every suggestion lists its reasons). Copywriting uses
+ * Salesforce Prompt Builder (AssemvoPromptBuilder), then a Claude API key if one is saved
+ * (AssemvoClaudeClient), then built-in templates.
  */
 public with sharing class AssemvoAiService {
     public class AiException extends Exception {}
@@ -158,7 +159,8 @@ public with sharing class AssemvoAiService {
             'radar' => radar,
             'topics' => topics,
             'claude' => AssemvoClaudeClient.activeConfig() != null,
-            'model' => AssemvoClaudeClient.model(AssemvoClaudeClient.activeConfig())
+            'model' => AssemvoClaudeClient.model(AssemvoClaudeClient.activeConfig()),
+            'writer' => AssemvoPromptBuilder.SOURCE
         };
     }
 
@@ -634,37 +636,51 @@ public with sharing class AssemvoAiService {
     // ---------- copywriting ----------
 
     /**
-     * Event page copy and a promotional email. Uses Claude when it is switched on, otherwise a
-     * template. For an existing event pass eventId; for a calendar suggestion pass its key.
+     * Event page copy and a promotional email. Tries, in order: Salesforce Prompt Builder (the
+     * "Assemvo Event Copy" template, through the Einstein Trust Layer), the Claude API key when
+     * one is switched on, then built-in templates. For an existing event pass eventId; for a
+     * calendar suggestion pass its key. Only event details are sent, never attendee data.
      */
     public Map<String, Object> draftCopy(Id eventId, String suggestionKey, String tone) {
         Map<String, Object> brief = briefFor(eventId, suggestionKey);
-        if (AssemvoClaudeClient.activeConfig() != null) {
-            Map<String, Object> schema = new Map<String, Object>{
-                'type' => 'object',
-                'properties' => new Map<String, Object>{
-                    'headline' => new Map<String, Object>{ 'type' => 'string' },
-                    'summary' => new Map<String, Object>{ 'type' => 'string' },
-                    'description' => new Map<String, Object>{ 'type' => 'string' },
-                    'emailSubject' => new Map<String, Object>{ 'type' => 'string' },
-                    'emailBody' => new Map<String, Object>{ 'type' => 'string' },
-                    'socialPost' => new Map<String, Object>{ 'type' => 'string' }
-                },
-                'required' => new List<String>{ 'headline', 'summary', 'description', 'emailSubject', 'emailBody', 'socialPost' },
-                'additionalProperties' => false
-            };
-            String sys = 'You write clear, warm, accurate marketing copy for a healthcare organization\'s classes, events and conferences. '
-                + 'Use plain language at about an 8th grade reading level. Never invent facts that are not in the brief: no speaker names, prices, '
-                + 'statistics, locations or credentials unless given. Do not give medical advice. Do not use em dashes. '
-                + 'summary: one sentence under 200 characters. description: 2 to 3 short paragraphs separated by blank lines. '
-                + 'emailBody: plain text under 120 words that ends with a call to register. socialPost: under 240 characters.';
-            String prompt = 'Tone: ' + (String.isBlank(tone) ? 'friendly and professional' : tone.left(60)) + '\n\nEvent brief (JSON):\n' + JSON.serializePretty(brief);
-            Map<String, Object> out = AssemvoClaudeClient.generateJson(sys, prompt, schema, 4000);
-            out.put('source', 'Claude');
-            out.put('model', AssemvoClaudeClient.model(AssemvoClaudeClient.activeConfig()));
-            return out;
+        String toneText = String.isBlank(tone) ? 'friendly and professional' : tone.left(60);
+        String notice;
+        try {
+            Map<String, Object> pb = brief.clone();
+            pb.put('tone', toneText);
+            return AssemvoPromptBuilder.generateCopy(pb);
+        } catch (AssemvoPromptBuilder.PromptBuilderException e) {
+            notice = e.getMessage();
         }
-        return templateCopy(brief);
+        Map<String, Object> out = AssemvoClaudeClient.activeConfig() != null ? claudeCopy(brief, toneText) : templateCopy(brief);
+        out.put('notice', notice);
+        return out;
+    }
+
+    private static Map<String, Object> claudeCopy(Map<String, Object> brief, String toneText) {
+        Map<String, Object> schema = new Map<String, Object>{
+            'type' => 'object',
+            'properties' => new Map<String, Object>{
+                'headline' => new Map<String, Object>{ 'type' => 'string' },
+                'summary' => new Map<String, Object>{ 'type' => 'string' },
+                'description' => new Map<String, Object>{ 'type' => 'string' },
+                'emailSubject' => new Map<String, Object>{ 'type' => 'string' },
+                'emailBody' => new Map<String, Object>{ 'type' => 'string' },
+                'socialPost' => new Map<String, Object>{ 'type' => 'string' }
+            },
+            'required' => new List<String>{ 'headline', 'summary', 'description', 'emailSubject', 'emailBody', 'socialPost' },
+            'additionalProperties' => false
+        };
+        String sys = 'You write clear, warm, accurate marketing copy for a healthcare organization\'s classes, events and conferences. '
+            + 'Use plain language at about an 8th grade reading level. Never invent facts that are not in the brief: no speaker names, prices, '
+            + 'statistics, locations or credentials unless given. Do not give medical advice. Do not use em dashes. '
+            + 'summary: one sentence under 200 characters. description: 2 to 3 short paragraphs separated by blank lines. '
+            + 'emailBody: plain text under 120 words that ends with a call to register. socialPost: under 240 characters.';
+        String prompt = 'Tone: ' + toneText + '\n\nEvent brief (JSON):\n' + JSON.serializePretty(brief);
+        Map<String, Object> out = AssemvoClaudeClient.generateJson(sys, prompt, schema, 4000);
+        out.put('source', 'Claude');
+        out.put('model', AssemvoClaudeClient.model(AssemvoClaudeClient.activeConfig()));
+        return out;
     }
 
     private Map<String, Object> briefFor(Id eventId, String suggestionKey) {

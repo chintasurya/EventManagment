@@ -18,8 +18,8 @@ const KIND = {
 const TONES = ['Friendly and professional', 'Warm and reassuring', 'Upbeat and energetic', 'Formal and clinical'].map((t) => ({ label: t, value: t }));
 
 // AI Studio: suggestions from the health awareness calendar, demand signals with one-click
-// fixes (repeat date, overflow room, promotion) and topic interest. Copy is written by Claude
-// when it is switched on in Settings, otherwise by templates.
+// fixes (repeat date, overflow room, promotion) and topic interest. Copy is written by Salesforce
+// Prompt Builder; a Claude key or built-in templates are the fallback.
 export default class AssemvoAiStudio extends LightningElement {
     data;
     loading = false;
@@ -46,7 +46,7 @@ export default class AssemvoAiStudio extends LightningElement {
     get briefing() { return this.data ? this.data.briefing.map((t, i) => ({ key: 'b' + i, text: t })) : []; }
     get engine() {
         if (!this.data) return '';
-        return this.data.claude ? `Rules engine + Claude (${this.data.model})` : 'Rules engine (add a Claude key in Settings for AI copywriting)';
+        return 'Rules engine + Prompt Builder copywriter (Einstein Trust Layer)';
     }
     get updated() { return this.data ? this.fmt(this.data.generatedAt, true) : ''; }
 
@@ -196,7 +196,10 @@ export default class AssemvoAiStudio extends LightningElement {
     closeCopy() { this.copy = undefined; }
     get copySource() {
         if (!this.copy || !this.copy.result) return '';
-        return this.copy.result.source === 'Claude' ? `Written by Claude (${this.copy.result.model})` : 'Template (switch Claude on in Settings for AI-written copy)';
+        const r = this.copy.result;
+        if (r.source === 'Prompt Builder') return 'Written with Salesforce Prompt Builder (Einstein Trust Layer)';
+        const why = r.notice ? ` ${r.notice}` : '';
+        return r.source === 'Claude' ? `Written by Claude (${r.model}), fallback.${why}` : `Built-in template.${why}`;
     }
     get copySaveLabel() { return this.copy && this.copy.eventId ? 'Save to event page' : 'Create draft with this copy'; }
 

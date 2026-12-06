@@ -6,8 +6,9 @@ import testPaymentSettings from '@salesforce/apex/AssemvoStaffController.testPay
 import getAiSettings from '@salesforce/apex/AssemvoAiController.getAiSettings';
 import saveAiSettings from '@salesforce/apex/AssemvoAiController.saveAiSettings';
 import testAiSettings from '@salesforce/apex/AssemvoAiController.testAiSettings';
+import testPromptBuilder from '@salesforce/apex/AssemvoAiController.testPromptBuilder';
 
-// Plug-and-play keys for Stripe and Claude. Keys are typed here once, saved encrypted in
+// Plug-and-play keys for Stripe and Claude, and a check of the Prompt Builder template. Keys are typed here once, saved encrypted in
 // Salesforce and never sent back to the browser (only a short hint such as sk_test_...1234).
 export default class AssemvoIntegrationSettings extends LightningElement {
     pay;
@@ -15,6 +16,7 @@ export default class AssemvoIntegrationSettings extends LightningElement {
     ai;
     aiDraft;
     busy = false;
+    pbTest;
 
     connectedCallback() { this.load(); }
 
@@ -41,6 +43,7 @@ export default class AssemvoIntegrationSettings extends LightningElement {
     get payStatus() { return this.pay && this.pay.active ? 'Stripe takes payments for paid tickets.' : 'The built-in test gateway takes payments (no real charges).'; }
     get payTest() { return this.result(this.pay); }
     get aiTest() { return this.result(this.ai); }
+    get pbTestCls() { return 'testres ' + (this.pbTest && this.pbTest.startsWith('Failed') ? 'bad' : 'ok'); }
     get payTestCls() { return this.resultCls(this.pay); }
     get aiTestCls() { return this.resultCls(this.ai); }
 
@@ -75,9 +78,21 @@ export default class AssemvoIntegrationSettings extends LightningElement {
     async saveAi() {
         await this.run(async () => {
             await saveAiSettings({ settingsJson: JSON.stringify(this.aiDraft) });
-            this.toast('AI settings saved', this.aiDraft.active ? 'AI Studio writes copy with Claude.' : 'AI Studio uses built-in rules and templates.', 'success');
+            this.toast('AI settings saved', this.aiDraft.active ? 'Claude is the fallback when Prompt Builder is not available.' : 'AI Studio uses built-in rules and templates.', 'success');
         });
     }
+    async testPb() {
+        this.busy = true;
+        this.pbTest = 'Asking Prompt Builder for a sample...';
+        try {
+            this.pbTest = await testPromptBuilder();
+        } catch (e) {
+            this.pbTest = 'Failed: ' + this.msg(e);
+        } finally {
+            this.busy = false;
+        }
+    }
+
     async testAi() {
         await this.run(async () => {
             const r = await testAiSettings();

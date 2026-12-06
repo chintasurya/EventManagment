@@ -1,0 +1,39 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<GenAiPromptTemplate xmlns="http://soap.sforce.com/2006/04/metadata">
+    <activeVersionIdentifier>402+YmTO7gW+UiBiWNwaBtvYjmW34T8ofblpZopH4yk=_1</activeVersionIdentifier>
+    <description>AI Studio copywriter: event page copy, promotional email and social post for an Assemvo class, event or conference. Called from Apex (AssemvoPromptBuilder) with a JSON brief.</description>
+    <developerName>Assemvo_Event_Copy</developerName>
+    <masterLabel>Assemvo Event Copy</masterLabel>
+    <templateVersions>
+        <content>You write clear, warm, accurate marketing copy for a healthcare organization&apos;s classes, events and conferences.
+
+Rules:
+- Plain language at about an 8th grade reading level.
+- Use only facts in the brief. Do not invent speaker names, prices, statistics, locations or credentials.
+- Do not give medical advice. Do not use em dashes.
+- Write in this tone: the &quot;tone&quot; value in the brief.
+
+Event brief (JSON):
+{!$Input:Brief}
+
+Reply with one JSON object and nothing else (no code fences, no comments), with exactly these string fields:
+- &quot;headline&quot;: the event title, polished, under 80 characters
+- &quot;summary&quot;: one sentence under 200 characters
+- &quot;description&quot;: 2 to 3 short paragraphs separated by blank lines (use \n\n inside the JSON string)
+- &quot;emailSubject&quot;: under 70 characters
+- &quot;emailBody&quot;: plain text under 120 words that ends with a call to register
+- &quot;socialPost&quot;: under 240 characters</content>
+        <inputs>
+            <apiName>Brief</apiName>
+            <definition>primitive://String</definition>
+            <masterLabel>Brief</masterLabel>
+            <referenceName>Input:Brief</referenceName>
+            <required>true</required>
+        </inputs>
+        <primaryModel>sfdc_ai__DefaultBedrockAnthropicClaude45Sonnet</primaryModel>
+        <status>Published</status>
+        <versionIdentifier>402+YmTO7gW+UiBiWNwaBtvYjmW34T8ofblpZopH4yk=_1</versionIdentifier>
+    </templateVersions>
+    <type>einstein_gpt__flex</type>
+    <visibility>Global</visibility>
+</GenAiPromptTemplate>
