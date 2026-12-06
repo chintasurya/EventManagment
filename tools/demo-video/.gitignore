@@ -5,3 +5,4 @@ patient.json
 trim-*.txt
 tmp.apex
 state.json
+out/

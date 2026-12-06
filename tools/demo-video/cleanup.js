@@ -1,0 +1,10 @@
+const O = require('./org');
+O.apex(`List<Assemvo_Event__c> e = [SELECT Id FROM Assemvo_Event__c WHERE Name = 'Hands-only CPR and AED Skills Class'];
+List<Assemvo_Registration__c> r = [SELECT Id FROM Assemvo_Registration__c WHERE Event__c IN :e];
+delete [SELECT Id FROM Assemvo_Payment__c WHERE Registration__c IN :r];
+delete [SELECT Id FROM Assemvo_Session_Registration__c WHERE Registration__c IN :r];
+delete r;
+delete [SELECT Id FROM Assemvo_Waitlist_Entry__c WHERE Event__c IN :e];
+delete [SELECT Id FROM Assemvo_Ticket_Type__c WHERE Event__c IN :e];
+delete e;`);
+console.log('cleaned');

@@ -22,7 +22,7 @@ const CURSOR_JS = `
 
 async function launch() {
   const proxy = process.env.HTTPS_PROXY ? { server: process.env.HTTPS_PROXY } : undefined;
-  return chromium.launch({ executablePath: process.env.CHROMIUM_PATH || undefined, proxy });
+  return chromium.launch({ executablePath: '/opt/pw-browsers/chromium-1243/chrome-linux64/chrome', proxy });
 }
 
 async function context(browser, { videoDir, timezoneId = 'America/Chicago' } = {}) {
@@ -35,6 +35,8 @@ async function context(browser, { videoDir, timezoneId = 'America/Chicago' } = {
 }
 
 const sleep = ms => new Promise(r => setTimeout(r, ms));
+// Extra time each caption stays up before the next action (the final cut plays at 2x).
+const HOLD = Number(process.env.CAPTION_HOLD || 1800);
 let mouse = { x: W / 2, y: H / 2 };
 
 /** Caption bar at the bottom of the screen; null clears it. */
@@ -49,12 +51,13 @@ async function caption(page, text, step) {
     }
     c.innerHTML = (s ? '<span style="display:inline-block;background:#00b5e2;color:#001;border-radius:8px;padding:2px 10px;margin-right:12px;font-size:16px;vertical-align:2px">' + s + '</span>' : '') + t;
   }, [text, step || '']).catch(() => {});
+  if (text) await sleep(HOLD);
 }
 
 /** Full-screen title card. */
 async function titleCard(page, title, sub, ms = 3200) {
   await showCard(page, title, sub);
-  await sleep(ms);
+  await sleep(ms * 1.7);
   await hideCard(page);
 }
 

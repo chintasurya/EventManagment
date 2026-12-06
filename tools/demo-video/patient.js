@@ -44,6 +44,13 @@ const PATIENT = { first: 'Ana', last: 'Rivera', email: 'ana.rivera@example.com',
   await L.caption(p, 'Seats left, what the class covers, and the location with a Google Maps link', 'Step 2');
   await L.sleep(3500);
 
+  await L.caption(p, 'Meet the instructor: name with credentials, title, specialty and role', 'Step 2');
+  await L.hover(p, p.locator('.spks .spk').first(), 2500);
+  await L.click(p, p.locator('.spk-more').first(), { after: 1200 });
+  await L.caption(p, 'View profile shows her bio, qualifications and disclosure', 'Step 2');
+  await L.scroll(p, 260, 1000);
+  await L.sleep(3500);
+
   // 3. Register
   const side = p.locator('.side');
   await L.caption(p, 'Choose a ticket: free community seat, or $35 with the certification card', 'Step 3');
@@ -85,7 +92,7 @@ const PATIENT = { first: 'Ana', last: 'Rivera', email: 'ana.rivera@example.com',
   await L.caption(p, 'The confirmation email arrives right away, sent from Salesforce', 'Step 6');
   await L.emailOverlay(p, { html, subject: `You are registered: ${ev.name} (${reg.Name})`, to: PATIENT.email });
   await L.sleep(2500);
-  await L.caption(p, 'Booking details: date, time, venue, ticket and amount paid', 'Step 6');
+  await L.caption(p, 'Booking details: date, time, venue, instructor, ticket and amount paid', 'Step 6');
   await L.scrollEmail(p, 260, 1500);
   await L.sleep(3500);
   await L.scrollEmail(p, 330, 1500);

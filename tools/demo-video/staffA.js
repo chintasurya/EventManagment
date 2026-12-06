@@ -106,22 +106,36 @@ const SITE = 'https://orgfarm-0054ddc238-dev-ed.develop.my.site.com/events/';
   await addTicket('Certification card', '35');
   await L.sleep(1500);
 
+  // 5. Instructor
+  await L.caption(p, 'Add the instructor: pick an existing speaker profile instead of creating it again', 'Step 5');
+  await L.click(p, p.getByRole('tab', { name: /Speakers/ }));
+  await L.click(p, p.getByRole('button', { name: 'Add speaker' }), { after: 1200 });
+  const sdlg = p.locator('section[role="dialog"]');
+  await L.type(p, sdlg.locator('lightning-record-picker input'), 'Maria', { delay: 150 });
+  await L.sleep(2500);
+  await L.click(p, p.locator('lightning-base-combobox-item').filter({ hasText: 'Maria Gomez' }), { after: 900 });
+  await L.caption(p, 'Role: Instructor, for the whole class. The same profile can also be added to other classes and conference sessions', 'Step 5');
+  await L.hover(p, sdlg.locator('lightning-combobox').first(), 1500);
+  await L.click(p, sdlg.getByRole('button', { name: 'Save', exact: true }), { after: 2500 });
+  await L.caption(p, 'Her credentials, qualifications and disclosure come from the profile and appear on the website and in emails', 'Step 5');
+  await L.hover(p, p.locator('.spk').filter({ hasText: 'Maria Gomez' }), 4000);
+
   // 5. Publish
-  await L.caption(p, 'Publish: the class goes live on the public website and registration opens', 'Step 5');
+  await L.caption(p, 'Publish: the class goes live on the public website and registration opens', 'Step 6');
   await L.click(p, p.locator('lightning-button-menu').filter({ hasText: 'Actions' }).locator('button'));
   await L.click(p, p.getByRole('menuitem', { name: 'Publish' }), { after: 2500 });
   await L.sleep(2500);
   const ev = O.query(`SELECT Id FROM Assemvo_Event__c WHERE Name = '${EVENT.name}' ORDER BY CreatedDate DESC LIMIT 1`)[0];
   fs.writeFileSync('event.json', JSON.stringify({ id: ev.Id, name: EVENT.name }));
 
-  await L.caption(p, 'Actions > Open on website shows the live event page', 'Step 5');
+  await L.caption(p, 'Actions > Open on website shows the live event page', 'Step 6');
   await L.click(p, p.locator('lightning-button-menu').filter({ hasText: 'Actions' }).locator('button'));
   await L.hover(p, p.getByRole('menuitem', { name: 'Open on website' }), 1200);
   await p.keyboard.press('Escape');
   await p.goto(`${SITE}?view=event&id=${ev.Id}`, { waitUntil: 'domcontentloaded', timeout: 120000 });
   await p.locator('.hbody h1, h1').first().waitFor({ timeout: 90000 });
   await L.sleep(2500);
-  await L.caption(p, 'Live on the website with the CPR artwork, date, address, directions and seats left', 'Step 5');
+  await L.caption(p, 'Live on the website with the CPR artwork, date, address, directions, seats left and the instructor', 'Step 6');
   await L.sleep(3500);
   await L.scroll(p, 500, 1500);
   await L.sleep(2500);
@@ -131,7 +145,7 @@ const SITE = 'https://orgfarm-0054ddc238-dev-ed.develop.my.site.com/events/';
   await p.goto(`${LIGHTNING}/lightning/n/Assemvo_360`, { waitUntil: 'domcontentloaded', timeout: 120000 });
   await p.getByRole('button', { name: 'New event' }).waitFor({ timeout: 120000 });
   await L.sleep(2500);
-  await L.caption(p, 'Back in Event 360: find the class and send an email invitation', 'Step 6');
+  await L.caption(p, 'Back in Event 360: find the class and send an email invitation', 'Step 7');
   await L.click(p, p.getByRole('button', { name: 'Events', exact: true }));
   await L.type(p, p.getByPlaceholder('Search events'), 'CPR and AED Skills', { delay: 60 });
   await L.sleep(2000);
@@ -147,7 +161,7 @@ const SITE = 'https://orgfarm-0054ddc238-dev-ed.develop.my.site.com/events/';
   await L.click(p, dlg.getByRole('button', { name: 'Send invitation' }), { after: 2500 });
   await L.sleep(1500);
 
-  await L.caption(p, 'What the invitee receives: CPR banner, details, seats left and a Register now button to the website', 'Step 6');
+  await L.caption(p, 'What the invitee receives: CPR banner, details, the instructor, seats left and a Register now button', 'Step 7');
   const html = O.invitationHtml(ev.Id, note);
   await L.emailOverlay(p, { html, subject: 'You are invited: ' + EVENT.name, to: 'community.list@example.com' });
   await L.sleep(2500);
