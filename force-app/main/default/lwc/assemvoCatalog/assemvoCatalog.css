@@ -2,16 +2,17 @@
 button { font-family: inherit; }
 
 /* Featured carousel */
-.feature { position: relative; height: 340px; border-radius: 18px; overflow: hidden; margin: 4px 0 26px; background: #2b1b5a; box-shadow: 0 12px 30px rgba(29, 39, 51, .18); }
-.slide { position: absolute; inset: 0; background-size: cover; background-position: right center; opacity: 0; transition: opacity .7s ease, transform 6s ease; transform: scale(1.03); pointer-events: none; }
+/* Slides share one grid cell, so the tallest slide sets the height; the bottom padding keeps the dots clear of the buttons. */
+.feature { position: relative; display: grid; min-height: 340px; border-radius: 18px; overflow: hidden; margin: 4px 0 26px; background: #2b1b5a; box-shadow: 0 12px 30px rgba(29, 39, 51, .18); }
+.slide { grid-area: 1 / 1; position: relative; display: flex; align-items: center; padding: 30px 76px 58px; box-sizing: border-box; background-size: cover; background-position: right center; opacity: 0; transition: opacity .7s ease, transform 6s ease; transform: scale(1.03); pointer-events: none; }
 .slide.on { opacity: 1; transform: scale(1); pointer-events: auto; }
 .shade { position: absolute; inset: 0; background: linear-gradient(90deg, rgba(14, 10, 30, .82) 0%, rgba(14, 10, 30, .55) 45%, rgba(14, 10, 30, 0) 75%); }
-.fbody { position: absolute; left: 76px; top: 50%; transform: translateY(-50%); max-width: 520px; color: #fff; }
+.fbody { position: relative; max-width: 520px; color: #fff; }
 .feyebrow { display: inline-block; font-size: 11px; font-weight: 700; letter-spacing: 1.6px; text-transform: uppercase; padding: 5px 10px; border-radius: 20px; }
-.fbody h2 { font-size: 34px; line-height: 1.15; margin: 12px 0 8px; }
+.fbody h2 { font-size: 34px; line-height: 1.15; margin: 12px 0 8px; display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
 .fmeta { font-size: 15px; opacity: .92; }
 .fsum { font-size: 15px; line-height: 1.45; opacity: .88; margin: 10px 0 0; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
-.fact { display: flex; align-items: center; gap: 14px; margin-top: 18px; }
+.fact { display: flex; align-items: center; flex-wrap: wrap; gap: 14px; margin-top: 18px; }
 .fcount { font-size: 13px; font-weight: 700; background: rgba(255, 255, 255, .16); padding: 6px 12px; border-radius: 20px; }
 .btn { padding: 12px 22px; border-radius: 10px; font-weight: 700; font-size: 15px; cursor: pointer; border: 0; }
 .btn.light { background: #fff; color: #1d2733; }
@@ -19,7 +20,7 @@ button { font-family: inherit; }
 .nav { position: absolute; top: 50%; transform: translateY(-50%); width: 42px; height: 42px; border-radius: 50%; border: 0; background: rgba(255, 255, 255, .2); color: #fff; font-size: 28px; line-height: 38px; cursor: pointer; backdrop-filter: blur(4px); }
 .nav:hover { background: rgba(255, 255, 255, .35); }
 .prev { left: 10px; } .next { right: 10px; }
-.dots { position: absolute; left: 76px; bottom: 18px; display: flex; gap: 8px; }
+.dots { position: absolute; left: 76px; bottom: 20px; display: flex; gap: 8px; z-index: 1; }
 .dot { width: 9px; height: 9px; border-radius: 6px; border: 0; background: rgba(255, 255, 255, .5); cursor: pointer; padding: 0; transition: width .3s; }
 .dot.on { width: 26px; background: #fff; }
 
@@ -92,8 +93,8 @@ select { height: 46px; border: 1px solid #cfd5db; border-radius: 10px; padding: 
 .error { color: #b42318; font-weight: 700; }
 
 @media (max-width: 700px) {
-    .feature { height: 300px; border-radius: 14px; }
-    .fbody { left: 20px; right: 20px; }
+    .feature { min-height: 300px; border-radius: 14px; }
+    .slide { padding: 24px 20px 52px; align-items: flex-end; }
     .fbody h2 { font-size: 24px; }
     .fsum { display: none; }
     .shade { background: linear-gradient(0deg, rgba(14, 10, 30, .85) 0%, rgba(14, 10, 30, .45) 70%, rgba(14, 10, 30, .2) 100%); }
