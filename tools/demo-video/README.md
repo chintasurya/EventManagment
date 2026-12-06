@@ -1,29 +1,37 @@
-# Demo videos
+# Demo video
 
-Playwright scripts that record the two walkthrough videos against the dev org (alias `eventorg`).
-Captions, a visible cursor and email previews are drawn into the page; nothing is edited by hand.
+One narrated 4K walkthrough recorded against the dev org (alias `eventorg`): staff set up a class in
+Salesforce, a patient registers on the website, staff check people in with QR codes, track attendance
+and follow up with no-shows. A natural female voice reads every caption, soft background music plays
+under it, and key features are zoomed in.
+
+```bash
+./record.sh                       # about 15 minutes: records the three takes (4K frames + timelines)
+python build.py                   # about 6 minutes: voice, timing, music, final MP4 in out/
+```
 
 | Script | Records |
 |---|---|
-| `staffA.js` | Salesforce > App Launcher > Assemvo > Event 360: dashboard, new event, tickets, instructor (existing speaker), publish, website, email invitation |
+| `staffA.js` | Salesforce > App Launcher > Assemvo > Event 360: dashboard, new event, tickets, instructor, publish, website, email invitation |
 | `patient.js` | Public site: search, event page, instructor profile, register, test payment, thank-you page, confirmation email |
-| `staffB.js` | Event day: QR scan check-in, code check-in, one-click check-in; after the end: no-show, mark completed, no-show follow-ups, dashboard |
+| `staffB.js` | Event day: QR, code and one-click check-in; after the end: no-shows, mark completed, follow-ups, dashboard |
 
-`./run.sh` does everything: `cleanup.js` deletes the previous demo event, then it records staff A, patient,
-`register3.js` (three more registrations), staff B, and encodes both videos at 2x into `out/`.
-`CAPTION_HOLD` (ms, default 1800) sets the pause after each caption.
+`record.sh` first runs `cleanup.js` (deletes the previous demo event), and `register3.js` adds three
+registrations between the patient and event-day takes. `staffB.js` moves the class time to "now" and then
+to the past to show event day and the end; its title card says so. Scripts send real emails only to
+`@example.com` addresses.
 
-To run by hand, use that order from this folder.
-`staffA.js` writes `event.json` (the new event's Id), which the other two read. `staffB.js` moves the event's start and end to "now" to show event day, then to the past to show the end;
-the title card says so. `resetB.js` clears check-ins and no-show flags for a re-take.
+How it works:
+- **Capture** (`lib.js`): Chrome renders at 2.4x (`--force-device-scale-factor`), so screencast frames are
+  3840x2160 with sharp text. Frames land in `rec-<take>/` with timestamps; captions, title cards and
+  zooms are logged to `timeline-<take>.json`. Captions are the narration text (no step badges).
+- **Zoom** (`L.zoom`): scales the page (or the open dialog or email panel) around the element, holds,
+  and zooms back out. Captions and the cursor stay outside the zoom.
+- **Build** (`build.py`): each caption is one scene. The voice is Kokoro (`af_heart`), run locally.
+  Each scene is sped up (up to 4.5x) or held so it lasts as long as its line; zoom transitions always
+  play in 1 second, and long waits on an unchanged screen are squeezed. The music is composed in the
+  script (MIDI, rendered with FluidSynth and the GM soundfont), ducked under the voice.
 
-Join and encode at normal speed (each script writes `trim-*.txt`, the seconds of page loading to cut):
-
-```bash
-ffmpeg -ss $(cat trim-patient.txt) -i rec-patient/*.webm -c:v libx264 -crf 22 -pix_fmt yuv420p -movflags +faststart patient.mp4
-ffmpeg -ss $(cat trim-staffA.txt) -i rec-staffA/*.webm -ss $(cat trim-staffB.txt) -i rec-staffB/*.webm \
-  -filter_complex "[0:v]fps=30,setpts=PTS-STARTPTS[a];[1:v]fps=30,setpts=PTS-STARTPTS[b];[a][b]concat=n=2:v=1[v]" \
-  -map "[v]" -c:v libx264 -crf 22 -pix_fmt yuv420p -movflags +faststart staff.mp4
-```
-
-The scripts send real emails from the org to `@example.com` addresses only.
+Setup for `build.py`: `apt-get install fluidsynth fluid-soundfont-gm`, a Python venv with
+`kokoro-onnx soundfile numpy mido`, and the Kokoro ONNX model and `af_heart` voice from Hugging Face
+(`onnx-community/Kokoro-82M-v1.0-ONNX`) in `../tts/` (see `TTS` in `build.py`).

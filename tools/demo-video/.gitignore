@@ -1,8 +1,12 @@
-rec-*/
 *.png
+build/
+cs/
 event.json
-patient.json
-trim-*.txt
-tmp.apex
-state.json
+frames.json
 out/
+patient.json
+rec-*/
+state.json
+timeline-*.json
+tmp.apex
+trim-*.txt

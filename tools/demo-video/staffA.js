@@ -18,17 +18,17 @@ const SITE = 'https://orgfarm-0054ddc238-dev-ed.develop.my.site.com/events/';
 (async () => {
   const front = JSON.parse(execSync('sf org open -o eventorg --url-only -p /lightning/page/home --json', { cwd: '/home/user/eventmanagment' })).result.url;
   const b = await L.launch();
-  const ctx = await L.context(b, { videoDir: 'rec-staffA' });
+  const ctx = await L.context(b);
   const p = await ctx.newPage();
-  global.__p = p; global.__ctx = ctx; const t0 = Date.now();
+  global.__p = p; global.__ctx = ctx; const t0 = await L.start(p, 'rec-staffA');
   await p.goto(front, { waitUntil: 'domcontentloaded', timeout: 120000 });
   await p.locator('button[title="App Launcher"]').waitFor({ timeout: 120000 });
   await L.sleep(4000);
-  fs.writeFileSync('trim-staffA.txt', String((Date.now() - t0) / 1000));
-  await L.titleCard(p, 'Staff journey: create and run an event', 'From Salesforce to the end of the event: set up, tickets, publish, invite, check in with QR, close out and follow up', 4200);
+  await L.titleCard(p, 'One event, end to end', 'Set up in Salesforce, register on the website, check in with QR codes, track attendance and follow up', 4200,
+    "Here's how Assemvo runs an event from start to finish. Staff set it up in Salesforce, patients register online, and the team checks people in, tracks attendance, and follows up.");
 
   // 1. Open the app
-  await L.caption(p, 'Staff sign in to Salesforce and open the Assemvo app from the App Launcher', 'Step 1');
+  await L.caption(p, 'Staff start in Salesforce. Open the App Launcher and choose the Assemvo app.');
   await L.sleep(1500);
   await L.click(p, p.locator('button[title="App Launcher"]'));
   await L.type(p, p.getByPlaceholder(/Search apps/i), 'Assemvo', { delay: 110 });
@@ -37,7 +37,7 @@ const SITE = 'https://orgfarm-0054ddc238-dev-ed.develop.my.site.com/events/';
   await L.sleep(3000);
   const tab = p.locator('one-app-nav-bar-item-root a, one-app-nav-bar a').filter({ hasText: /^\s*Event 360\s*$/ });
   if (!(await p.getByRole('button', { name: 'New event' }).isVisible())) {
-    await L.caption(p, 'The Assemvo app: open the Event 360 tab', 'Step 1');
+    await L.caption(p, 'Then open the Event 360 tab.');
     await L.hover(p, tab, 900);
     await L.click(p, tab);
   }
@@ -45,16 +45,16 @@ const SITE = 'https://orgfarm-0054ddc238-dev-ed.develop.my.site.com/events/';
   await L.sleep(3500);
 
   // 2. Dashboard
-  await L.caption(p, 'Event 360 opens on the dashboard: events by status, registrations, attendance, no-shows and revenue', 'Step 2');
-  await L.hover(p, p.getByText('Upcoming', { exact: true }).first(), 1500);
-  await L.hover(p, p.getByText('Attendance rate (completed)'), 1500);
+  await L.caption(p, 'Event 360 opens on a live dashboard: events by status, attendance, no-shows and revenue at a glance.');
+  await L.hover(p, p.getByText('Upcoming', { exact: true }).first(), 900);
+  await L.zoom(p, p.locator('.ptiles.four'), { hold: 2600 });
   await L.hover(p, p.getByText('Registrations, last 30 days'), 1800);
   await L.click(p, p.getByRole('button', { name: 'Events', exact: true }));
-  await L.caption(p, 'The Events view lists every class, event and conference with its status and seats', 'Step 2');
+  await L.caption(p, 'The Events view lists every class, event and conference, with its status and seats.');
   await L.sleep(3500);
 
   // 3. New event
-  await L.caption(p, 'Create a new event: a hands-on CPR class at the Texas Medical Center', 'Step 3');
+  await L.caption(p, "Let's create a new event: a hands-on CPR class at the Texas Medical Center.");
   await L.click(p, p.getByRole('button', { name: 'New event' }));
   const ORDER = ['Name', 'Type__c', 'Format__c', 'Status__c', 'Start__c', 'End__c', 'Venue__c', 'Address__c', 'Capacity__c', 'Theme__c', 'Summary__c', 'Description__c',
     'Registration_Opens__c', 'Registration_Closes__c', 'Online_Join_Link__c', 'Waitlist_Enabled__c', 'Image_URL__c', 'Payment_Gateway__c', 'Business_Unit__c'];
@@ -74,16 +74,17 @@ const SITE = 'https://orgfarm-0054ddc238-dev-ed.develop.my.site.com/events/';
   await L.type(p, field('End__c').locator('input').nth(1), EVENT.end, { delay: 60 });
   await p.keyboard.press('Tab');
   await L.type(p, field('Venue__c').locator('input'), EVENT.venue, { delay: 25 });
-  await L.caption(p, 'The street address drives the Get directions button and the Google Maps QR code in emails', 'Step 3');
+  await L.caption(p, 'The street address powers the Get directions button and the map QR code in emails.');
   await L.type(p, field('Address__c').locator('input'), EVENT.address, { delay: 40 });
   await L.type(p, field('Capacity__c').locator('input'), EVENT.capacity, { delay: 80 });
-  await L.caption(p, 'Theme stays on Automatic: "CPR" in the name gives the CPR artwork and colors on the site and in emails', 'Step 3');
-  await L.hover(p, field('Theme__c'), 2600);
+  await L.caption(p, 'The theme stays on Automatic, so the CPR artwork and colors are picked for us.');
+  await L.hover(p, field('Theme__c'), 600);
+  await L.zoom(p, field('Theme__c'), { hold: 2200, max: 1.8 });
   await L.type(p, field('Summary__c').locator('textarea'), EVENT.summary, { delay: 14 });
-  await L.caption(p, 'Waitlist is on, so people can still join once the 20 seats are taken', 'Step 3');
+  await L.caption(p, 'Waitlist is on, so people can still sign up once all 20 seats are taken.');
   await L.hover(p, field('Waitlist_Enabled__c'), 2000);
   await L.click(p, p.locator('section[role="dialog"]').getByRole('button', { name: 'Save', exact: true }));
-  await L.caption(p, 'Saved as a Draft. Event 360 opens it on the Tickets tab, ready for ticket types', 'Step 3');
+  await L.caption(p, 'We save it as a draft, and it opens on the Tickets tab.');
   await p.getByRole('button', { name: 'Add ticket type' }).waitFor({ timeout: 60000 });
   await L.sleep(3000);
 
@@ -100,52 +101,53 @@ const SITE = 'https://orgfarm-0054ddc238-dev-ed.develop.my.site.com/events/';
     await L.click(p, p.getByRole('button', { name: 'Save ticket' }));
     await L.sleep(2500);
   };
-  await L.caption(p, 'Add a free community ticket', 'Step 4');
+  await L.caption(p, 'First, a free community ticket.');
   await addTicket('Community', '0');
-  await L.caption(p, 'and a paid ticket that includes the certification card. Payments run through the configured gateway', 'Step 4');
+  await L.caption(p, 'Then a $35 ticket that includes the certification card.');
   await addTicket('Certification card', '35');
-  await L.sleep(1500);
+  await L.zoom(p, p.locator('.item:visible').filter({ hasText: 'Certification card' }).locator('xpath=..'), { hold: 2200, max: 1.8 });
 
   // 5. Instructor
-  await L.caption(p, 'Add the instructor: pick an existing speaker profile instead of creating it again', 'Step 5');
+  await L.caption(p, "Now add the instructor. We pick Maria's existing speaker profile, instead of creating it again.");
   await L.click(p, p.getByRole('tab', { name: /Speakers/ }));
   await L.click(p, p.getByRole('button', { name: 'Add speaker' }), { after: 1200 });
   const sdlg = p.locator('section[role="dialog"]');
   await L.type(p, sdlg.locator('lightning-record-picker input'), 'Maria', { delay: 150 });
   await L.sleep(2500);
   await L.click(p, p.locator('lightning-base-combobox-item').filter({ hasText: 'Maria Gomez' }), { after: 900 });
-  await L.caption(p, 'Role: Instructor, for the whole class. The same profile can also be added to other classes and conference sessions', 'Step 5');
+  await L.caption(p, "She's the instructor for the whole class, and the same profile can be reused for other classes and conferences.");
   await L.hover(p, sdlg.locator('lightning-combobox').first(), 1500);
   await L.click(p, sdlg.getByRole('button', { name: 'Save', exact: true }), { after: 2500 });
-  await L.caption(p, 'Her credentials, qualifications and disclosure come from the profile and appear on the website and in emails', 'Step 5');
-  await L.hover(p, p.locator('.spk').filter({ hasText: 'Maria Gomez' }), 4000);
+  await L.caption(p, 'Her credentials and qualifications come straight from her profile, and show on the website and in emails.');
+  await L.hover(p, p.locator('.spk').filter({ hasText: 'Maria Gomez' }), 600);
+  await L.zoom(p, p.locator('.spk').filter({ hasText: 'Maria Gomez' }), { hold: 2600 });
 
   // 5. Publish
-  await L.caption(p, 'Publish: the class goes live on the public website and registration opens', 'Step 6');
+  await L.caption(p, 'One click on Publish, and the class goes live on the public website.');
   await L.click(p, p.locator('lightning-button-menu').filter({ hasText: 'Actions' }).locator('button'));
   await L.click(p, p.getByRole('menuitem', { name: 'Publish' }), { after: 2500 });
   await L.sleep(2500);
   const ev = O.query(`SELECT Id FROM Assemvo_Event__c WHERE Name = '${EVENT.name}' ORDER BY CreatedDate DESC LIMIT 1`)[0];
   fs.writeFileSync('event.json', JSON.stringify({ id: ev.Id, name: EVENT.name }));
 
-  await L.caption(p, 'Actions > Open on website shows the live event page', 'Step 6');
+  await L.caption(p, 'Open on website takes us straight to the live page.');
   await L.click(p, p.locator('lightning-button-menu').filter({ hasText: 'Actions' }).locator('button'));
   await L.hover(p, p.getByRole('menuitem', { name: 'Open on website' }), 1200);
   await p.keyboard.press('Escape');
   await p.goto(`${SITE}?view=event&id=${ev.Id}`, { waitUntil: 'domcontentloaded', timeout: 120000 });
   await p.locator('.hbody h1, h1').first().waitFor({ timeout: 90000 });
   await L.sleep(2500);
-  await L.caption(p, 'Live on the website with the CPR artwork, date, address, directions, seats left and the instructor', 'Step 6');
-  await L.sleep(3500);
-  await L.scroll(p, 500, 1500);
-  await L.sleep(2500);
+  await L.caption(p, 'Here it is, with the CPR artwork, date, address, seats left, and the instructor.');
+  await L.sleep(1500);
+  await L.scroll(p, 420, 1300);
+  await L.zoom(p, p.locator('.spks .spk').first(), { hold: 2200 });
   await L.caption(p, null);
 
   // 6. Back to Event 360 and email an invitation
   await p.goto(`${LIGHTNING}/lightning/n/Assemvo_360`, { waitUntil: 'domcontentloaded', timeout: 120000 });
   await p.getByRole('button', { name: 'New event' }).waitFor({ timeout: 120000 });
   await L.sleep(2500);
-  await L.caption(p, 'Back in Event 360: find the class and send an email invitation', 'Step 7');
+  await L.caption(p, 'Back in Event 360, we find the class and email an invitation to the community list.');
   await L.click(p, p.getByRole('button', { name: 'Events', exact: true }));
   await L.type(p, p.getByPlaceholder('Search events'), 'CPR and AED Skills', { delay: 60 });
   await L.sleep(2000);
@@ -161,17 +163,19 @@ const SITE = 'https://orgfarm-0054ddc238-dev-ed.develop.my.site.com/events/';
   await L.click(p, dlg.getByRole('button', { name: 'Send invitation' }), { after: 2500 });
   await L.sleep(1500);
 
-  await L.caption(p, 'What the invitee receives: CPR banner, details, the instructor, seats left and a Register now button', 'Step 7');
+  await L.caption(p, 'This is what people receive: the details, the instructor, seats left, and a Register now button.');
   const html = O.invitationHtml(ev.Id, note);
   await L.emailOverlay(p, { html, subject: 'You are invited: ' + EVENT.name, to: 'community.list@example.com' });
-  await L.sleep(2500);
+  await L.sleep(1500);
   await L.scrollEmail(p, 500, 1800);
-  await L.sleep(3000);
+  const mail = p.frameLocator('#__mail iframe');
+  await L.zoom(p, mail.getByText('Led by').first(), { hold: 2200, max: 1.7 });
   await L.scrollEmail(p, 500, 1800);
-  await L.sleep(3000);
+  await L.zoom(p, mail.getByText('Register now').first(), { hold: 1800, max: 1.7 });
   await L.closeOverlay(p);
-  await L.caption(p, 'Next: a patient registers on the website (see the patient registration video)');
-  await L.sleep(3500);
+  await L.caption(p, "The invitation is out. Now let's see it from the patient's side.");
+  await L.sleep(1500);
+  await L.saveTimeline('staffA');
   await ctx.close();
   await b.close();
 })().catch(async e => { console.error(e); try { await global.__p.screenshot({ path: 'x-err.png' }); await global.__ctx.close(); } catch (x) {} process.exit(1); });
