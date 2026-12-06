@@ -404,6 +404,48 @@ public with sharing class AssemvoAiService {
         return out;
     }
 
+    /**
+     * Today's briefing written by Prompt Builder from the same facts the rules use. Falls back to
+     * the rule-based lines (with the reason) when Prompt Builder is not available.
+     */
+    public Map<String, Object> aiBriefing() {
+        List<Map<String, Object>> calendar = calendar();
+        List<Map<String, Object>> radar = radar();
+        List<Map<String, Object>> topics = topics();
+        List<String> rules = briefing(calendar, radar, topics);
+        List<Object> signals = new List<Object>();
+        for (Map<String, Object> s : radar) {
+            if (signals.size() == 8) {
+                break;
+            }
+            Datetime st = (Datetime) s.get('start');
+            signals.add(new Map<String, Object>{ 'kind' => s.get('kind'), 'event' => s.get('eventName'),
+                'eventDate' => st == null ? null : st.format('EEE d MMM yyyy'), 'signal' => s.get('headline'), 'detail' => s.get('detail'),
+                'suggestedAction' => s.get('actionLabel'), 'metrics' => s.get('metrics') });
+        }
+        List<Object> interest = new List<Object>();
+        for (Map<String, Object> t : topics) {
+            if (interest.size() == 3) {
+                break;
+            }
+            interest.add(new Map<String, Object>{ 'topic' => t.get('topic'), 'averageFillPercent' => t.get('fill'),
+                'onWaitlists' => t.get('waitlist'), 'attendancePercent' => t.get('attendance') });
+        }
+        List<Object> ideas = new List<Object>();
+        for (Map<String, Object> c : calendar) {
+            if (ideas.size() < 3 && c.get('planned') == null && (Integer) c.get('daysAway') <= 120) {
+                ideas.add(new Map<String, Object>{ 'observance' => c.get('observance'), 'daysAway' => c.get('daysAway'), 'suggestedEvent' => c.get('title') });
+            }
+        }
+        Map<String, Object> facts = new Map<String, Object>{ 'today' => today.format(), 'demandSignals' => signals,
+            'topicInterest' => interest, 'upcomingObservancesWithNothingPlanned' => ideas, 'ruleSummary' => rules };
+        try {
+            return AssemvoPromptBuilder.generateBriefing(facts);
+        } catch (AssemvoPromptBuilder.PromptBuilderException e) {
+            return new Map<String, Object>{ 'source' => 'Rules', 'points' => rules, 'notice' => e.getMessage() };
+        }
+    }
+
     private List<String> briefing(List<Map<String, Object>> calendar, List<Map<String, Object>> radar, List<Map<String, Object>> topics) {
         List<String> lines = new List<String>();
         Integer soldOut = 0, waitingTotal = 0, fast = 0, low = 0, noShows = 0;

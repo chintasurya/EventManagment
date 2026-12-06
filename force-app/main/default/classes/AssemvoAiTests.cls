@@ -234,9 +234,30 @@ private class AssemvoAiTests {
 
     @IsTest
     static void promptBuilderFriendlyErrors() {
-        Assert.isTrue(AssemvoPromptBuilder.friendly('No active template version').contains('not active'));
-        Assert.isTrue(AssemvoPromptBuilder.friendly('Insufficient permission').contains('Prompt Template User'));
-        Assert.isTrue(AssemvoPromptBuilder.friendly('boom').contains('boom'));
+        Assert.isTrue(AssemvoPromptBuilder.friendly('No active template version', AssemvoPromptBuilder.BRIEFING_TEMPLATE).contains('Assemvo Studio Briefing'));
+        Assert.isTrue(AssemvoPromptBuilder.friendly('Insufficient permission', AssemvoPromptBuilder.TEMPLATE).contains('Prompt Template User'));
+        Assert.isTrue(AssemvoPromptBuilder.friendly('boom', AssemvoPromptBuilder.TEMPLATE).contains('boom'));
+    }
+
+    @IsTest
+    static void promptBuilderWritesBriefing() {
+        AssemvoPromptBuilder.mockText = '```json\n{"headline":"Two sold-out events to act on","points":["Open a repeat date.","Promote the class.",""]}\n```';
+        Map<String, Object> b = AssemvoAiController.getAiBriefing();
+        Assert.areEqual('Prompt Builder', b.get('source'));
+        Assert.areEqual('Two sold-out events to act on', b.get('headline'));
+        Assert.areEqual(2, ((List<Object>) b.get('points')).size());
+        Map<String, Object> facts = (Map<String, Object>) JSON.deserializeUntyped(AssemvoPromptBuilder.lastBrief);
+        Assert.isTrue(facts.containsKey('demandSignals') && facts.containsKey('ruleSummary'));
+        Assert.isFalse(AssemvoPromptBuilder.lastBrief.contains('@'), 'No attendee data in the facts');
+    }
+
+    @IsTest
+    static void briefingFallsBackToRules() {
+        AssemvoPromptBuilder.mockText = '{"headline":"No points"}';
+        Map<String, Object> b = AssemvoAiController.getAiBriefing();
+        Assert.areEqual('Rules', b.get('source'));
+        Assert.isFalse(((List<Object>) b.get('points')).isEmpty());
+        Assert.isTrue(((String) b.get('notice')).contains('points'));
     }
 
     @IsTest

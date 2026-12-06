@@ -11,6 +11,7 @@
                 </div>
                 <lightning-button-icon icon-name="utility:refresh" alternative-text="Refresh" variant="border-inverse" onclick={load}></lightning-button-icon>
             </div>
+            <template lwc:if={aiHeadline}><p class="bhead">{aiHeadline}</p></template>
             <ul class="brief">
                 <template for:each={briefing} for:item="b"><li key={b.key}>{b.text}</li></template>
             </ul>

@@ -2,6 +2,10 @@ import { LightningElement } from 'lwc';
 import { ShowToastEvent } from 'lightning/platformShowToastEvent';
 import TIME_ZONE from '@salesforce/i18n/timeZone';
 import getInsights from '@salesforce/apex/AssemvoAiController.getInsights';
+import getAiBriefing from '@salesforce/apex/AssemvoAiController.getAiBriefing';
+
+const BRIEF_CACHE = 'assemvoAiBriefing';
+const BRIEF_TTL = 30 * 60 * 1000;
 import createFromSuggestion from '@salesforce/apex/AssemvoAiController.createFromSuggestion';
 import createRepeat from '@salesforce/apex/AssemvoAiController.createRepeat';
 import createOverflow from '@salesforce/apex/AssemvoAiController.createOverflow';
@@ -28,10 +32,13 @@ export default class AssemvoAiStudio extends LightningElement {
     copy;         // { eventId, key, title, result, tone, loading, error }
     tones = TONES;
     calFilter = 'all';
+    ai;           // Prompt Builder briefing { source, headline, points, notice }
+    aiLoading = false;
 
     connectedCallback() { this.load(); }
 
-    async load() {
+    async load(event) {
+        const force = !!(event && event.type === 'click');
         this.loading = true;
         try {
             this.data = await getInsights();
@@ -39,14 +46,45 @@ export default class AssemvoAiStudio extends LightningElement {
             this.toast('Could not load AI Studio', this.msg(e), 'error');
         }
         this.loading = false;
+        if (this.data) this.loadBriefing(force);
+    }
+
+    // The written briefing costs one Einstein request, so it is reused for 30 minutes in this
+    // browser session while the underlying facts are unchanged. Refresh asks for a new one.
+    async loadBriefing(force) {
+        const sig = JSON.stringify(this.data.briefing);
+        if (!force) {
+            try {
+                const c = JSON.parse(window.sessionStorage.getItem(BRIEF_CACHE) || 'null');
+                if (c && c.sig === sig && Date.now() - c.at < BRIEF_TTL) { this.ai = c.ai; return; }
+            } catch (e) { /* storage unavailable */ }
+        }
+        this.aiLoading = true;
+        try {
+            const ai = await getAiBriefing();
+            this.ai = ai;
+            if (ai.source === 'Prompt Builder') {
+                try { window.sessionStorage.setItem(BRIEF_CACHE, JSON.stringify({ sig, at: Date.now(), ai })); } catch (e) { /* ignore */ }
+            }
+        } catch (e) {
+            this.ai = { source: 'Rules', notice: this.msg(e) };
+        }
+        this.aiLoading = false;
     }
 
     // ---------- view models ----------
 
-    get briefing() { return this.data ? this.data.briefing.map((t, i) => ({ key: 'b' + i, text: t })) : []; }
+    get aiWritten() { return this.ai && this.ai.source === 'Prompt Builder'; }
+    get aiHeadline() { return this.aiWritten ? this.ai.headline : null; }
+    get briefing() {
+        const lines = this.aiWritten ? this.ai.points : (this.data ? this.data.briefing : []);
+        return lines.map((t, i) => ({ key: 'b' + i, text: t }));
+    }
     get engine() {
         if (!this.data) return '';
-        return 'Rules engine + Prompt Builder copywriter (Einstein Trust Layer)';
+        if (this.aiLoading) return 'Rules briefing · Prompt Builder is writing today\'s briefing...';
+        if (this.aiWritten) return 'Briefing written by Salesforce Prompt Builder (Einstein Trust Layer) from live demand signals';
+        return 'Rules briefing' + (this.ai && this.ai.notice ? ` (${this.ai.notice})` : '');
     }
     get updated() { return this.data ? this.fmt(this.data.generatedAt, true) : ''; }
 

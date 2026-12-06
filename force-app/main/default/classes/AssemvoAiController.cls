@@ -9,6 +9,16 @@ public with sharing class AssemvoAiController {
         }
     }
 
+    /** Briefing written by Prompt Builder (rule-based lines when it is not available). */
+    @AuraEnabled
+    public static Map<String, Object> getAiBriefing() {
+        try {
+            return new AssemvoAiService().aiBriefing();
+        } catch (Exception e) {
+            throw fail(e);
+        }
+    }
+
     @AuraEnabled
     public static Id createFromSuggestion(String key) {
         try {
